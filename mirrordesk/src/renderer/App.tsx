@@ -523,7 +523,7 @@ function App() {
                 tooltip={isRecording ? `Stop Recording ${formatElapsed(recordElapsed)}` : 'Record'}
                 active={isRecording}
                 activeColor="red"
-                disabled={(!isMirroring && !(selectedDevice?.kind === 'ios' && isIosMirroring)) || isTogglingRecord}
+                disabled={selectedDevice?.kind === 'ios' || (!isMirroring) || isTogglingRecord}
             />
 
             {/* KEEP AWAKE */}

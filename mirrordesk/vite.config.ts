@@ -7,6 +7,6 @@ export default defineConfig({
   base: './', // Important for electron builds
   server: {
     strictPort: true,
-    port: 5173,
+    port: 5580,
   },
 })

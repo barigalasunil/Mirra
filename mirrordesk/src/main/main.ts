@@ -5,6 +5,8 @@ import fs from 'fs';
 import { networkInterfaces } from 'os';
 import Store from 'electron-store';
 import { listIosDevices, takeIosScreenshot, isPymobiledeviceInstalled } from './ios-utils';
+import { createTouchOverlayManager } from './touchOverlay';
+import { createIosWindowSync } from './iosWindowSync';
 import {
     getMirrorRect,
     refreshMirrorRect,
@@ -16,6 +18,9 @@ import {
     raiseIosMirrorWindow,
     startIosTracking,
     stopIosTracking,
+    setIosMirrorPid,
+    resetIosWindowCache,
+    setToolbarBounds,
     getIosMirrorRect,
     refreshIosMirrorRect,
     resizeIosMirrorWindow,
@@ -31,13 +36,13 @@ let recordingFilePath: string | null = null;
 let uxplayProcess: ReturnType<typeof spawn> | null = null;
 const suppressedProcs = new Set<any>();
 let ipcInitialized = false;
-let uxplayRaiseTimer: ReturnType<typeof setInterval> | null = null;
 let isCapturingScreenshot = false;
 let isTogglingRecord = false;
 
 // --- Firewall auto-setup (Windows) ---
 const AIRPLAY_RULE_NAME = 'Mirra AirPlay';
 const AIRPLAY_PORTS = '7000-7002';
+const MDNS_PORT = '5353'; // mDNS (multicast DNS) used by AirPlay for device discovery
 let firewallChecked = false;
 
 function checkFirewallRule(ruleName: string): boolean {
@@ -53,7 +58,10 @@ function checkFirewallRule(ruleName: string): boolean {
 }
 
 function addFirewallRuleElevated(ruleName: string, protocol: string, ports: string): boolean {
-    const psCmd = `Start-Process -FilePath netsh -ArgumentList 'advfirewall firewall add rule name=\\"${ruleName}\\" dir=in action=allow protocol=${protocol} localport=${ports}' -Verb RunAs -WindowStyle Hidden -Wait`;
+    // Use powershell.exe explicitly — execSync runs through cmd.exe which
+    // does not recognize the PowerShell-only 'Start-Process' cmdlet.
+    const inner = `Start-Process -FilePath netsh -ArgumentList 'advfirewall firewall add rule name=\\"${ruleName}\\" dir=in action=allow protocol=${protocol} localport=${ports}' -Verb RunAs -WindowStyle Hidden -Wait`;
+    const psCmd = `powershell -NoProfile -Command "${inner.replace(/"/g, '\\"')}"`;
     try {
         execSync(psCmd, { windowsHide: true, timeout: 15000 });
         return true;
@@ -62,13 +70,14 @@ function addFirewallRuleElevated(ruleName: string, protocol: string, ports: stri
     }
 }
 
-function ensureFirewallRulesSync(): { tcpExists: boolean; udpExists: boolean; created: boolean } {
+function ensureFirewallRulesSync(): { tcpExists: boolean; udpExists: boolean; mdnsExists: boolean; created: boolean } {
     const tcpExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} TCP`);
     const udpExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} UDP`);
+    const mdnsExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} mDNS`);
 
-    if (tcpExists && udpExists) {
-        console.log('[firewall] AirPlay rules already exist');
-        return { tcpExists, udpExists, created: true };
+    if (tcpExists && udpExists && mdnsExists) {
+        console.log('[firewall] AirPlay + mDNS rules already exist');
+        return { tcpExists, udpExists, mdnsExists, created: true };
     }
 
     let created = false;
@@ -82,8 +91,15 @@ function ensureFirewallRulesSync(): { tcpExists: boolean; udpExists: boolean; cr
         console.log('[firewall] UDP rule:', ok ? 'created' : 'failed');
         if (ok) created = true;
     }
+    if (!mdnsExists) {
+        // mDNS uses UDP 5353 for Bonjour/AirPlay device discovery.
+        // Without this rule, the iPhone cannot see 'Mirra Cast' in Screen Mirroring.
+        const ok = addFirewallRuleElevated(`${AIRPLAY_RULE_NAME} mDNS`, 'UDP', MDNS_PORT);
+        console.log('[firewall] mDNS rule:', ok ? 'created' : 'failed');
+        if (ok) created = true;
+    }
 
-    return { tcpExists: tcpExists || created, udpExists: udpExists || created, created };
+    return { tcpExists: tcpExists || created, udpExists: udpExists || created, mdnsExists: mdnsExists || created, created };
 }
 
 function ensureFirewallRules(): void {
@@ -144,21 +160,35 @@ async function loadWithRetry(win: BrowserWindow, url: string, maxRetries = 15, d
 }
 
 async function detectDevPort(): Promise<number> {
-    const ports = [5173, 5174, 5175, 5176, 5177];
-    const net = await import('net');
-    for (const port of ports) {
-        try {
-            await new Promise<void>((resolve, reject) => {
-                const socket = new net.Socket();
-                socket.once('connect', () => { socket.destroy(); resolve(); });
-                socket.once('error', () => { socket.destroy(); reject(new Error('no')); });
-                socket.connect(port, '127.0.0.1');
-            });
-            console.log('[main] detected Vite dev server on port', port);
-            return port;
-        } catch { /* port not available, try next */ }
+    const ports = [5580];
+    // Retry up to 20 times (total ~10s) to wait for Vite to start
+    for (let attempt = 0; attempt < 20; attempt++) {
+        for (const port of ports) {
+            try {
+                const http = await import('http');
+                const ok = await new Promise<boolean>((resolve) => {
+                    const req = http.get(`http://127.0.0.1:${port}/`, { timeout: 2000 }, (res) => {
+                        let body = '';
+                        res.on('data', (d: Buffer) => { body += d.toString(); if (body.length > 2048) res.destroy(); });
+                        res.on('end', () => {
+                            resolve(body.includes('vite') || body.includes('/@vite'));
+                        });
+                        res.on('close', () => {
+                            resolve(body.includes('vite') || body.includes('/@vite'));
+                        });
+                    });
+                    req.on('error', () => resolve(false));
+                    req.on('timeout', () => { req.destroy(); resolve(false); });
+                });
+                if (ok) {
+                    console.log('[main] detected Vite dev server on port', port);
+                    return port;
+                }
+            } catch { /* port not available, try next */ }
+        }
+        await new Promise(r => setTimeout(r, 500));
     }
-    return 5173;
+    return 5580;
 }
 
 async function createWindow() {
@@ -202,20 +232,30 @@ async function createWindow() {
         if (mainWindow) {
             const b = mainWindow.getBounds();
             store.set('windowBounds', { x: b.x, y: b.y, width: b.width, height: b.height });
+            setToolbarBounds(b);
         }
     });
+
+    // Push initial toolbar bounds for iOS mirror positioning
+    const initBounds = savedBounds ?? mainWindow.getBounds();
+    setToolbarBounds({ x: initBounds.x, y: initBounds.y, width: 64, height: 500 });
 
     mainWindow.on('restore', () => restoreMirror());
     mainWindow.on('focus', () => restoreMirror());
 
-    // Show the toolbar shell immediately — never hold the window hostage
-    // to page load. Vite dev-server loads can hang 10-70s without erroring;
-    // content paints whenever the load resolves (loadWithRetry keeps
-    // retrying failures in dev). Packaged builds load from disk in ~200ms.
-    mainWindow.show();
-    mainWindow.focus();
-    console.timeEnd('[main] window-to-visible');
-    console.log('[main] window shown (content loads in background)');
+    // Show the toolbar once the first frame is painted, or after a
+    // safety timeout so the window isn't invisible for too long in dev.
+    let shown = false;
+    const showWindow = () => {
+        if (shown) return;
+        shown = true;
+        mainWindow?.show();
+        mainWindow?.focus();
+        console.timeEnd('[main] window-to-visible');
+        console.log('[main] window shown');
+    };
+    mainWindow.once('ready-to-show', showWindow);
+    setTimeout(showWindow, 3000);
 
     if (isDev) {
         try {
@@ -256,16 +296,23 @@ app.on('window-all-closed', () => {
     }
 });
 
-function clearUxplayRaiseTimer(): void {
-    if (uxplayRaiseTimer) {
-        clearInterval(uxplayRaiseTimer);
-        uxplayRaiseTimer = null;
-    }
-}
+// Bounded raise/resize poll for UxPlay's video window. Stops itself the moment
+// a client connects so external window management never collides with the
+// video sink's own swapchain setup (0xC0000005 access-violation guard), and
+// debounces resizes so two SetWindowPos calls can never land back-to-back.
+const iosWindowSync = createIosWindowSync({}, {
+    raise: () => {
+        const raised = raiseIosMirrorWindow();
+        console.log('[ios-mirror] raiseIosMirrorWindow returned', raised);
+        return raised;
+    },
+    resize: () => resizeIosMirrorWindow(),
+});
 
 app.on('before-quit', () => {
-    clearUxplayRaiseTimer();
+    iosWindowSync.stop();
     stopIosTracking();
+    touchOverlay.restoreAll().catch(() => { });
     if (scrcpyProcess) {
         scrcpyProcess.kill();
         scrcpyProcess = null;
@@ -290,6 +337,8 @@ function runAdbCommand(args: string[]): Promise<string> {
         });
     });
 }
+
+const touchOverlay = createTouchOverlayManager((args) => runAdbCommand(args));
 
 // IPC Handlers
 if (!ipcInitialized) {
@@ -422,9 +471,9 @@ function showScreenshotPopup(base64Image: string, tempPath: string): void {
         console.log('[screenshot] popup centered over mirror window at (dip)', popupX, popupY);
     } else if (mainWindow) {
         const tb = mainWindow.getBounds();
-        popupX = tb.x + tb.width + 8 + 20;
-        popupY = tb.y + 100;
-        console.log('[screenshot] mirror rect unavailable, using toolbar fallback');
+        popupX = Math.round(tb.x + (tb.width - popupW) / 2);
+        popupY = Math.round(tb.y + (tb.height - popupH) / 2);
+        console.log('[screenshot] mirror rect unavailable, centered on toolbar window');
     }
 
     if (!mainWindow) return;
@@ -457,7 +506,7 @@ function showScreenshotPopup(base64Image: string, tempPath: string): void {
     if (fs.existsSync(rendererIndex)) {
         screenshotPopupWindow.loadFile(rendererIndex, { hash: 'screenshot-popup' });
     } else {
-        screenshotPopupWindow.loadURL('http://localhost:5173/#screenshot-popup');
+        screenshotPopupWindow.loadURL('http://localhost:5580/#screenshot-popup');
     }
 
     // Show once the first frame is painted — showing a transparent window
@@ -739,10 +788,21 @@ ipcMain.handle('adb:record-start', async (_e, deviceId: string) => {
 
         await closeScrcpyAndWait();
 
+        let touchesOn = false;
+        try {
+            touchesOn = await touchOverlay.enable(deviceId);
+        } catch (e) {
+            console.log('[recording] show_touches enable failed (non-fatal):', e);
+        }
+
         await launchScrcpy(deviceId, [
             '--record', temp,
             '--record-format', 'mp4',
         ]);
+
+        if (touchesOn) {
+            mainWindow?.webContents.send('toast', { msg: 'Recording started — touch points visible', type: 'success' });
+        }
 
         return { cancelled: false, filePath: temp };
     } finally {
@@ -752,6 +812,11 @@ ipcMain.handle('adb:record-start', async (_e, deviceId: string) => {
 
 ipcMain.handle('adb:record-stop', async (_e, deviceId: string) => {
     await closeScrcpyAndWait();
+    try {
+        await touchOverlay.restore(deviceId);
+    } catch (e) {
+        console.log('[recording] show_touches restore failed (non-fatal):', e);
+    }
     const savedPath = await finalizeRecordingToFile();
     await launchScrcpy(deviceId);
     if (savedPath) mainWindow?.webContents.send('recording:saved', { filePath: savedPath });
@@ -888,6 +953,7 @@ async function launchScrcpy(deviceId: string, extraArgs: string[] = []): Promise
             return;
         }
         stopTracking();
+        touchOverlay.restore(deviceId).catch((e) => console.log('[scrcpy] show_touches restore failed (non-fatal):', e));
         mainWindow?.webContents.send('scrcpy:stopped', { code });
     });
 
@@ -943,6 +1009,24 @@ ipcMain.handle('theme:toggle', () => {
 });
 
 // iOS: UxPlay AirPlay mirroring
+
+// Session diagnostics for iOS mirroring. The packaged app has no console,
+// so uxplay stdout/stderr and app-side lifecycle events are persisted here.
+// When mirroring misbehaves this log shows exactly which stage failed
+// (discovery / TCP connect / FairPlay handshake / video pipeline).
+function getIosLogPath(): string {
+    return path.join(app.getPath('userData'), 'logs', 'uxplay.log');
+}
+
+function iosLog(line: string): void {
+    try {
+        const stamped = `[${new Date().toISOString()}] ${line}`;
+        console.log(stamped);
+        fs.mkdirSync(path.dirname(getIosLogPath()), { recursive: true });
+        fs.appendFileSync(getIosLogPath(), stamped + '\n');
+    } catch { /* never let logging break mirroring */ }
+}
+
 function getUxplayPath(): string {
     const base = app.isPackaged
         ? process.resourcesPath
@@ -951,7 +1035,7 @@ function getUxplayPath(): string {
 }
 
 function killUxplay(): void {
-    clearUxplayRaiseTimer();
+    iosWindowSync.stop();
     stopIosTracking();
     if (uxplayProcess && !uxplayProcess.killed) {
         uxplayProcess.kill();
@@ -960,7 +1044,7 @@ function killUxplay(): void {
 }
 
 async function killUxplayWithWait(): Promise<void> {
-    clearUxplayRaiseTimer();
+    iosWindowSync.stop();
     stopIosTracking();
     if (uxplayProcess && !uxplayProcess.killed) {
         uxplayProcess.kill();
@@ -969,8 +1053,8 @@ async function killUxplayWithWait(): Promise<void> {
     }
 }
 
-const UXPLAY_SINKS = ['d3d11videosink', 'glimagesink', 'autovideosink'];
-let uxplaySinkIndex = 0; // 0 = d3d11videosink (most reliable on Windows); fallback: glimagesink, autovideosink
+const UXPLAY_SINKS = ['glimagesink', 'd3d11videosink', 'autovideosink'];
+let uxplaySinkIndex = 0; // 0 = glimagesink (OpenGL owns its window, avoids d3d11 swapchain conflicts); fallback: d3d11videosink, autovideosink
 const PIPELINE_ERROR_RE = /could not link|not found|failed to create|cannot create|no element|could not create|not-negotiated|failed to initialize/i;
 let uxplayRestarting = false;
 let isStartingUxplay = false;
@@ -993,7 +1077,10 @@ function getWifiIP(): string | null {
 
 function spawnUxplay(mp4Base?: string): void {
     const uxplayPath = getUxplayPath();
-    const args = ['-n', 'Mirra', '-s', '390x844', '-fps', '60', '-vd', 'avdec_h264', '-p', '7000'];
+    // Window title must differ from the Electron toolbar ('Mirra') — iOS
+    // window management finds this window by title, and a shared name made
+    // it raise/resize the toolbar instead of the mirror (blank-toolbar bug).
+    const args = ['-n', 'Mirra Cast', '-s', '390x844', '-fps', '60', '-vd', 'd3d11h264dec', '-p', '7000'];
     const sink = uxplaySinkIndex >= 0 ? UXPLAY_SINKS[Math.min(uxplaySinkIndex, UXPLAY_SINKS.length - 1)] : null;
     if (sink) args.push('-vs', sink);
     if (mp4Base) args.push('-mp4', mp4Base);
@@ -1003,38 +1090,35 @@ function spawnUxplay(mp4Base?: string): void {
         windowsHide: false,
         env: {
             ...process.env,
+            GST_DEBUG: '2',
             GST_PLUGIN_PATH: path.join(uxplayDir, 'lib', 'gstreamer-1.0'),
             PATH: uxplayDir + path.delimiter + (process.env.PATH || '')
         }
     });
     uxplayProcess = proc;
-    console.log('[ios-mirror] uxplay spawned, args:', args.join(' '));
+    iosLog(`spawn pid=${proc.pid} args="${args.join(' ')}" cwd=${uxplayDir} sink=${sink ?? 'default'}`);
 
-    // Immediately start trying to raise UxPlay's video window. GStreamer's
-    // d3d11videosink creates the window under a different PID than the UxPlay
-    // process, so PID-based EnumWindows never finds it. Use title-based
-    // FindWindowW ("Mirra") instead, matching how resizeIosMirrorWindow works.
-    clearUxplayRaiseTimer();
-    let raiseAttempts = 0;
-    uxplayRaiseTimer = setInterval(() => {
-        const raised = raiseIosMirrorWindow();
-        console.log('[ios-mirror] raiseIosMirrorWindow returned', raised, '(attempt', raiseAttempts + 1, '/ 30)');
-        if (raised) resizeIosMirrorWindow();
-        if (++raiseAttempts > 30) {
-            clearUxplayRaiseTimer();
-        }
-    }, 1000);
+    // Tell scrcpyWindow which PID to look for when finding the GStreamer video window
+    setIosMirrorPid(proc.pid!);
 
-    // Also start tracking the UxPlay window by title ("Mirra") so that
+    // Raise/resize UxPlay's video window on a bounded poll (1s ticks, max 30).
+    // GStreamer's video sink creates the window; title-based FindWindowW may
+    // not find it if the title differs, so we also fall back to size-based
+    // window enumeration. The loop stops itself the moment a client connects.
+    iosWindowSync.start();
+
+    // Also start tracking the UxPlay window (by title or size) so that
     // getMirrorRect / refreshMirrorRect work for screenshot popup positioning.
     startIosTracking();
 
     const handleSinkFallback = (source: string) => {
+        iosLog(`sink-fallback triggered via ${source}: index ${uxplaySinkIndex} -> ${uxplaySinkIndex + 1}`);
         if (uxplaySinkIndex < UXPLAY_SINKS.length - 1) {
             mainWindow?.webContents.send('ios:mirror-error', { detail: 'Video renderer failed. Trying fallback...' });
             uxplayRestarting = true;
             uxplaySinkIndex++;
             console.log('[ios-mirror] video pipeline failed (' + source + '), restarting with sink:', UXPLAY_SINKS[uxplaySinkIndex]);
+            resetIosWindowCache();
             proc.kill();
             setTimeout(() => {
                 uxplayRestarting = false;
@@ -1042,12 +1126,12 @@ function spawnUxplay(mp4Base?: string): void {
             }, 600);
         } else {
             console.log('[ios-mirror] all video sinks failed');
-            mainWindow?.webContents.send('ios:mirror-error', { detail: 'No video renderer available (d3d11videosink, glimagesink, autovideosink all failed).' });
+            mainWindow?.webContents.send('ios:mirror-error', { detail: 'No video renderer available (glimagesink, d3d11videosink, autovideosink all failed).' });
         }
     };
     const onStderr = (d: Buffer) => {
         const text = d.toString();
-        console.log('[uxplay stderr]', text.trim());
+        iosLog(`[uxplay:err] ${text.trim()}`);
         if (/airplay server started|listening|running|waiting for connections|initialized/i.test(text)) {
             mainWindow?.webContents.send('ios:mirror-ready');
         }
@@ -1066,15 +1150,13 @@ function spawnUxplay(mp4Base?: string): void {
         for (const line of lines) {
             const text = line.trim();
             if (!text) continue;
-            console.log('[uxplay stdout]', text);
+            iosLog(`[uxplay:out] ${text}`);
             if (/server|started|listening|running/i.test(text)) {
                 mainWindow?.webContents.send('ios:mirror-ready');
             }
             if (/raop_rtp_mirror starting mirroring|begin streaming|Accepted IPv4 client|Accepted IPv6 client/i.test(text)) {
-                console.log('[ios-mirror] client connecting (stdout pattern matched):', text);
-                clearUxplayRaiseTimer();
-                raiseIosMirrorWindow();
-                resizeIosMirrorWindow();
+                iosLog('client-connected: iPhone reached the RTSP listener');
+                iosWindowSync.notifyClientConnected();
                 mainWindow?.webContents.send('ios:client-connected');
             }
             if (/client disconnected|disconnect/i.test(text)) {
@@ -1089,10 +1171,12 @@ function spawnUxplay(mp4Base?: string): void {
     proc.stdout?.on('data', onStdout);
 
     proc.on('error', (e: any) => {
+        iosLog(`spawn-error: ${e.message}`);
         mainWindow?.webContents.send('ios:mirror-error', { detail: e.message });
     });
     proc.on('close', (code) => {
-        clearUxplayRaiseTimer();
+        iosLog(`uxplay exited code=${code} restarting=${uxplayRestarting}`);
+        iosWindowSync.stop();
         if (!uxplayRestarting) {
             mainWindow?.webContents.send('ios:mirror-stopped', { code });
         }
@@ -1101,6 +1185,7 @@ function spawnUxplay(mp4Base?: string): void {
 }
 
 ipcMain.handle('ios:mirror-start', async () => {
+    iosLog('=== ios:mirror-start requested ===');
     if (isStartingUxplay) {
         return { success: false, reason: 'starting' };
     }
@@ -1126,15 +1211,17 @@ ipcMain.handle('ios:mirror-start', async () => {
     if (process.platform === 'win32') {
         const tcpExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} TCP`);
         const udpExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} UDP`);
-        if (!tcpExists || !udpExists) {
-            console.log('[firewall] rules missing at mirror-start, attempting to create...');
+        const mdnsExists = checkFirewallRule(`${AIRPLAY_RULE_NAME} mDNS`);
+        if (!tcpExists || !udpExists || !mdnsExists) {
+            iosLog('firewall rules missing at mirror-start, attempting to create...');
             const result = ensureFirewallRulesSync();
             if (!result.created) {
+                iosLog('firewall rule creation FAILED - inbound AirPlay will be blocked');
                 console.error('[firewall] failed to create rules, iOS mirroring may not work');
                 return {
                     success: false,
                     error: 'firewall',
-                    detail: 'Windows Firewall is blocking AirPlay ports (7000-7002). Please run "netsh advfirewall firewall add rule name=\"Mirra AirPlay TCP\" dir=in action=allow protocol=TCP localport=7000-7002" and "netsh advfirewall firewall add rule name=\"Mirra AirPlay UDP\" dir=in action=allow protocol=UDP localport=7000-7002" from an Administrator command prompt, or run Mirra as Administrator once.'
+                    detail: 'Windows Firewall is blocking AirPlay ports (7000-7002) or mDNS (5353). Please run Mirra as Administrator once to auto-create firewall rules.'
                 };
             }
         }
@@ -1159,6 +1246,7 @@ ipcMain.handle('ios:mirror-start', async () => {
 });
 
 ipcMain.handle('ios:mirror-stop', async () => {
+    iosLog('=== ios:mirror-stop requested ===');
     if (iosRecordingBase) {
         cleanupIosRecording();
     }
@@ -1235,6 +1323,18 @@ ipcMain.handle('ios:record-stop', async () => {
     fs.copyFileSync(srcPath, result.filePath);
     removeRecordingFiles(base);
     return { success: true, filePath: result.filePath };
+});
+
+// Read back the iOS diagnostics log so the renderer (or the user) can
+// inspect what happened during mirroring attempts.
+ipcMain.handle('ios:get-logs', async () => {
+    try {
+        const logPath = getIosLogPath();
+        if (!fs.existsSync(logPath)) return { success: true, path: logPath, content: '' };
+        return { success: true, path: logPath, content: await fs.promises.readFile(logPath, 'utf8') };
+    } catch (e: any) {
+        return { success: false, error: e.message };
+    }
 });
 
 // Screenshot popup window actions

@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     iosMirrorStop: () => ipcRenderer.invoke('ios:mirror-stop'),
     iosRecordStart: () => ipcRenderer.invoke('ios:record-start'),
     iosRecordStop: () => ipcRenderer.invoke('ios:record-stop'),
+    iosGetLogs: () => ipcRenderer.invoke('ios:get-logs'),
     onIosMirrorStarted: (callback: () => void) => {
         ipcRenderer.on('ios:mirror-started', () => callback());
     },

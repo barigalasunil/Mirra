@@ -14,13 +14,15 @@
   "scripts": {
     "dev:renderer": "vite",
     "dev:main": "tsc -p tsconfig.main.json -w",
-    "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
+    "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\" \"cross-env NODE_ENV=development electron .\"",
     "build:main": "tsc -p tsconfig.main.json",
     "build:renderer": "tsc -b && vite build",
     "build": "npm run build:main && npm run build:renderer && electron-builder --config electron-builder.yml",
     "build:android": "npm run build:main && npm run build:renderer && electron-builder --config electron-builder.android.yml",
     "build:ios": "npm run build:main && npm run build:renderer && electron-builder --config electron-builder.ios.yml",
-    "build:all": "npm run build && npm run build:android && npm run build:ios"
+    "build:all": "npm run build && npm run build:android && npm run build:ios",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -54,6 +56,7 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12",
+    "vitest": "^4.1.11",
     "wait-on": "^9.0.10"
   }
 }
