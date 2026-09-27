@@ -7,6 +7,8 @@ import Store from 'electron-store';
 import { listIosDevices, takeIosScreenshot, isPymobiledeviceInstalled } from './ios-utils';
 import { createTouchOverlayManager } from './touchOverlay';
 import { createIosWindowSync } from './iosWindowSync';
+import { getAppIconStatus, getCurrentFlavor } from './appIcon';
+import { appUserModelIdFor } from './appIdentity';
 import {
     getMirrorRect,
     refreshMirrorRect,
@@ -24,7 +26,13 @@ import {
     getIosMirrorRect,
     refreshIosMirrorRect,
     resizeIosMirrorWindow,
+    positionAndroidMirrorWindow,
+    repositionIosMirrorWindow,
 } from './scrcpyWindow';
+
+app.commandLine.appendSwitch('disable-gpu-sandbox');
+app.commandLine.appendSwitch('disable-software-rasterizer');
+
 const store: any = new Store();
 const isDev = process.env.NODE_ENV === 'development';
 let mainWindow: BrowserWindow | null = null;
@@ -121,6 +129,17 @@ const ts = () => {
     return d.toLocaleTimeString('en-GB', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
 };
 
+// Explicit AppUserModelID.
+//
+// Without this, a dev run (`electron .`) is identified as electron.exe, so
+// Windows draws the Electron icon on the taskbar button and ignores the icon
+// set on BrowserWindow. Claiming our own AUMID makes the taskbar use the
+// window icon, which is what makes the logo show up before packaging.
+//
+// The id is per-flavour, because the three electron-builder configs are three
+// separate products. tests/appIdentity.test.ts asserts the table matches them.
+app.setAppUserModelId(appUserModelIdFor(getCurrentFlavor()));
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
     app.quit();
@@ -146,6 +165,9 @@ const getScrcpyPath = () => {
         : path.join(__dirname, '../../resources/scrcpy/scrcpy.exe');
 };
 
+// App icon resolution + validation lives in appIcon.ts, shared with the native
+// scrcpy/UxPlay windows so the asset is inspected once and a bad file logs one
+// clear reason instead of failing silently inside LoadImageW.
 async function loadWithRetry(win: BrowserWindow, url: string, maxRetries = 15, delayMs = 300) {
     for (let i = 0; i < maxRetries; i++) {
         try {
@@ -202,6 +224,10 @@ async function createWindow() {
         autoHideMenuBar: true,
         title: 'Mirra',
         frame: false,
+        // Same icon for the title bar and the taskbar. Defaults to the running
+        // flavour, which is 'main' (icon.ico) in dev and in the combined build,
+        // and the matching icon in the Android/iOS packages.
+        icon: getAppIconStatus(getCurrentFlavor()).electronPath ?? undefined,
         backgroundColor: store.get('theme', 'dark') === 'light' ? '#f7f7f8' : '#111114',
         show: false,
         roundedCorners: true,
@@ -228,17 +254,43 @@ async function createWindow() {
     const savedAlwaysOnTop = store.get('alwaysOnTop', false) as boolean;
     mainWindow.setAlwaysOnTop(savedAlwaysOnTop);
 
+    // Forward main toolbar renderer console to main terminal for diagnostics
+    mainWindow.webContents.on('console-message', (event: any) => {
+        console.log(`[${ts()}] [main-console:${event.level}] ${event.message} (${event.sourceId}:${event.lineNumber})`);
+    });
+
+    // Reposition the live mirror windows when the toolbar is dragged. The
+    // Electron 'moved' event fires repeatedly during a drag, so this is
+    // debounced into a single trailing SetWindowPos — back-to-back
+    // SetWindowPos calls against the GStreamer swapchain window have crashed
+    // uxplay with 0xC0000005.
+    let toolbarMoveTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleMirrorReposition = () => {
+        if (toolbarMoveTimer) clearTimeout(toolbarMoveTimer);
+        toolbarMoveTimer = setTimeout(() => {
+            toolbarMoveTimer = null;
+            try {
+                positionAndroidMirrorWindow();
+                repositionIosMirrorWindow();
+            } catch (e) {
+                console.error('[window-tracker] reposition after toolbar move failed:', e);
+            }
+        }, 200);
+    };
+
     mainWindow.on('moved', () => {
         if (mainWindow) {
             const b = mainWindow.getBounds();
             store.set('windowBounds', { x: b.x, y: b.y, width: b.width, height: b.height });
             setToolbarBounds(b);
+            scheduleMirrorReposition();
         }
     });
 
-    // Push initial toolbar bounds for iOS mirror positioning
-    const initBounds = savedBounds ?? mainWindow.getBounds();
-    setToolbarBounds({ x: initBounds.x, y: initBounds.y, width: 64, height: 500 });
+    // Push initial toolbar bounds for iOS mirror positioning. Use the real
+    // window rect — the iOS placement math anchors the mirror's top edge to
+    // the work area, so a stale height here is what pushes it off-screen.
+    setToolbarBounds(mainWindow.getBounds());
 
     mainWindow.on('restore', () => restoreMirror());
     mainWindow.on('focus', () => restoreMirror());
@@ -256,6 +308,21 @@ async function createWindow() {
     };
     mainWindow.once('ready-to-show', showWindow);
     setTimeout(showWindow, 3000);
+
+    // Diagnostic: surface renderer/GPU crash and load failures that never
+    // reach the console-message channel (pure diagnostic, no behavior change)
+    mainWindow.webContents.on('did-fail-load', (_e: any, code: number, desc: string, url: string) => {
+        console.error(`[${ts()}] [main] did-fail-load:`, code, desc, url);
+    });
+    mainWindow.webContents.on('render-process-gone', (_e: any, details: any) => {
+        console.error(`[${ts()}] [main] render-process-gone:`, JSON.stringify(details));
+    });
+    mainWindow.webContents.on('unresponsive', () => {
+        console.error(`[${ts()}] [main] renderer unresponsive`);
+    });
+    mainWindow.webContents.on('preload-error', (_e: any, path: string, err: Error) => {
+        console.error(`[${ts()}] [main] preload-error: ${path}`, err);
+    });
 
     if (isDev) {
         try {
@@ -687,12 +754,18 @@ ipcMain.handle('adb:long-screenshot', async (_e, deviceId: string) => {
 
 // iOS: list connected iOS devices (via pymobiledevice3)
 ipcMain.handle('ios:devices', async () => {
-    const binaryPresent = isPymobiledeviceInstalled();
-    const devices = await listIosDevices();
-    // driversMissing: binary present but no devices enumerated — the device
-    // is probably plugged in without Apple's USB drivers (e.g. missing the
-    // "Apple Devices" app from the Microsoft Store).
-    return { devices, binaryPresent, driversMissing: binaryPresent && devices.length === 0 };
+    try {
+        const binaryPresent = isPymobiledeviceInstalled();
+        const devices = await listIosDevices();
+        console.log('[iOS] devices found:', devices.length, 'binaryPresent:', binaryPresent);
+        // driversMissing: binary present but no devices enumerated — the device
+        // is probably plugged in without Apple's USB drivers (e.g. missing the
+        // "Apple Devices" app from the Microsoft Store).
+        return { devices, binaryPresent, driversMissing: binaryPresent && devices.length === 0 };
+    } catch (e) {
+        console.error('[iOS] ios:devices handler error:', e);
+        return { devices: [], binaryPresent: false, driversMissing: false };
+    }
 });
 
 // iOS: take screenshot
@@ -1080,7 +1153,16 @@ function spawnUxplay(mp4Base?: string): void {
     // Window title must differ from the Electron toolbar ('Mirra') — iOS
     // window management finds this window by title, and a shared name made
     // it raise/resize the toolbar instead of the mirror (blank-toolbar bug).
-    const args = ['-n', 'Mirra Cast', '-s', '390x844', '-fps', '60', '-vd', 'd3d11h264dec', '-p', '7000'];
+    //
+    // Resolution: UxPlay's `-s wxh` is "request to client for video display
+    // resolution" and its default is already 1920x1080@60. An earlier version
+    // of this passed `-s 390x844`, mistaking it for the iPhone's screen size
+    // — that made us *request* a 390x844 stream, which is what made the iOS
+    // mirror blurry. Omitting the flag restores UxPlay's 1080p default.
+    //
+    // Do not add `-r` for resolution: in UxPlay `-r {R|L}` means Rotate
+    // 90 degrees. Verify with `uxplay.exe --help` before changing these.
+    const args = ['-n', 'Mirra Cast', '-fps', '60', '-vd', 'd3d11h264dec', '-p', '7000'];
     const sink = uxplaySinkIndex >= 0 ? UXPLAY_SINKS[Math.min(uxplaySinkIndex, UXPLAY_SINKS.length - 1)] : null;
     if (sink) args.push('-vs', sink);
     if (mp4Base) args.push('-mp4', mp4Base);

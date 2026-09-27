@@ -1,4 +1,10 @@
 import koffi from 'koffi';
+import { computeMirrorPlacement, type PlacementRect } from './iosWindowPlacement';
+import { getAppIconStatus } from './appIcon';
+import type { IconFlavor } from './appIdentity';
+
+/** The native mirror windows are the two non-main flavours. */
+export type MirrorFlavor = Extract<IconFlavor, 'android' | 'ios'>;
 
 const user32 = koffi.load('user32.dll');
 
@@ -21,6 +27,17 @@ const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(void* hWnd)'
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(void* hWnd)');
 const SetWindowTextW = user32.func('bool __stdcall SetWindowTextW(void* hWnd, const char16_t *lpString)');
 const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void* hWnd, char16_t *lpString, int nMaxCount)');
+// Icon injection for the native mirror windows. Note the x64-correct types:
+// WPARAM/LPARAM are pointer-sized, so they must be uintptr_t/intptr_t, and
+// SendMessageW returns a 64-bit LRESULT.
+const LoadImageW = user32.func('void* __stdcall LoadImageW(void* hinst, const char16_t *lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad)');
+const SendMessageW = user32.func('int64_t __stdcall SendMessageW(void* hWnd, uint Msg, uintptr_t wParam, intptr_t lParam)');
+
+const IMAGE_ICON = 1;
+const LR_LOADFROMFILE = 0x00000010;
+const WM_SETICON = 0x0080;
+const ICON_SMALL = 0x0;
+const ICON_BIG = 0x1;
 
 const MIRROR_TITLE = 'Mirra Mirror';
 const WM_CLOSE = 0x0010;
@@ -31,7 +48,10 @@ const HWND_NOTOPMOST = -2;
 const HWND_TOP = 0;
 const SWP_NOSIZE = 0x0001;
 const SWP_NOMOVE = 0x0002;
+const SWP_NOZORDER = 0x0004;
 const SWP_NOACTIVATE = 0x0010;
+const SWP_SHOWWINDOW = 0x0040;
+const NULL_HWND = 0;
 
 export interface MirrorRect {
     left: number;
@@ -85,9 +105,15 @@ function refresh() {
 export function startTracking(onUpdate?: () => void): void {
     stopTracking();
     refresh();
+    positionAndroidMirrorIfNeeded();
     onUpdate?.();
     pollTimer = setInterval(() => {
         refresh();
+        // startTracking() runs right after spawn, long before scrcpy opens its
+        // window, so the first placement is retried on each tick until the
+        // window is actually found. The androidPositioned guard makes this a
+        // no-op after the first success.
+        positionAndroidMirrorIfNeeded();
         onUpdate?.();
     }, 300);
 }
@@ -99,6 +125,7 @@ export function stopTracking(): void {
     }
     mirrorHwnd = null;
     currentRect = null;
+    androidPositioned = false;
 }
 
 export function getMirrorRect(): MirrorRect | null {
@@ -306,6 +333,7 @@ export function raiseIosMirrorWindow(): boolean {
     try {
         // Rename the GStreamer window so future title-based lookups work
         SetWindowTextW(h, IOS_MIRROR_TITLE);
+        applyMirrorIcon(h, 'ios');
         ShowWindow(h, SW_RESTORE);
         SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
         SetForegroundWindow(h);
@@ -353,6 +381,7 @@ export function startIosTracking(onUpdate?: () => void): void {
     iosMirrorHwnd = null;
     iosCurrentRect = null;
     lastTitleSetAt = 0;
+    iosSizeApplied = false;
     refreshIos();
     onUpdate?.();
     iosPollTimer = setInterval(() => {
@@ -378,6 +407,7 @@ export function stopIosTracking(): void {
     iosUxplayPid = null;
     iosChildPids.clear();
     lastTitleSetAt = 0;
+    iosSizeApplied = false;
 }
 
 export function getIosMirrorRect(): MirrorRect | null {
@@ -394,6 +424,8 @@ export function refreshIosMirrorRect(): void {
 // controls toolbar.
 
 const IPHONE_PRO = { w: 420, h: 910 };
+const MIRROR_GAP = 8;
+const MIRROR_PADDING = 24;
 
 let toolbarBounds: { x: number; y: number; width: number; height: number } | null = null;
 
@@ -401,62 +433,232 @@ export function setToolbarBounds(bounds: { x: number; y: number; width: number; 
     toolbarBounds = bounds;
 }
 
+// ── Native window icon injection ─────────────────────────────────────────────
+// scrcpy.exe and uxplay.exe are separate processes, so their windows carry
+// those executables' icons. WM_SETICON lets us override the icon on a window
+// we do not own — the handle stays valid as long as this process keeps it
+// alive, so the icons are loaded once per flavour and cached for the process
+// lifetime, and never passed to DestroyIcon (freeing them would leave the
+// windows with a dangling icon handle and a taskbar that renders garbage).
+//
+// The cache is keyed by flavour because the Android and iOS windows get
+// different artwork: icon-android.ico and icon-ios.ico.
+const mirrorIconCache = new Map<IconFlavor, { big: number; small: number }>();
+const mirrorIconAttempted = new Set<IconFlavor>();
+
+function loadMirrorIcons(flavor: MirrorFlavor): { big: number; small: number } | null {
+    const cached = mirrorIconCache.get(flavor);
+    if (cached) return cached;
+    if (mirrorIconAttempted.has(flavor)) return null;
+    mirrorIconAttempted.add(flavor);
+
+    try {
+        // Only a structurally valid .ico is usable here: verified that
+        // LoadImageW returns NULL for a .png, so a PNG-only asset set would
+        // silently no-op. getAppIconStatus() resolves the path, validates the
+        // header, and logs the reason when the asset is missing or malformed.
+        const { icoPath } = getAppIconStatus(flavor);
+        if (!icoPath) {
+            console.log(`[window-icon] ${flavor}: no valid .ico - native mirror window keeps its default icon`);
+            return null;
+        }
+
+        const big = LoadImageW(NULL_HWND, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+        const small = LoadImageW(NULL_HWND, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+        if (!big) {
+            console.warn('[window-icon] LoadImageW failed for', icoPath,
+                '- the file passed header validation but Windows rejected it');
+            return null;
+        }
+
+        const icons = { big: Number(big), small: small ? Number(small) : Number(big) };
+        mirrorIconCache.set(flavor, icons);
+        console.log(`[window-icon] ${flavor}: loaded ${icoPath} -> hIcon big ${icons.big} small ${icons.small}`);
+        return icons;
+    } catch (e) {
+        console.error(`[window-icon] ${flavor}: icon load failed:`, e);
+        return null;
+    }
+}
+
+// Apply a flavour's icon to a native mirror window. Best effort: returns false
+// when no icon file is present so a missing asset never breaks mirroring.
+//
+// Safe to call repeatedly: LoadImageW runs once per flavour (see the cache
+// above) and re-sending WM_SETICON is idempotent. Re-applying on each tracking
+// tick is deliberate — scrcpy and GStreamer can reset their own icon after the
+// window appears, and this puts ours back.
+export function applyMirrorIcon(hwnd: number, flavor: MirrorFlavor): boolean {
+    const icons = loadMirrorIcons(flavor);
+    if (icons === null) return false;
+    try {
+        // ICON_BIG drives the taskbar entry and the Alt+Tab thumbnail;
+        // ICON_SMALL drives the title bar and the tray.
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG, icons.big);
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, icons.small);
+        console.log(`[window-icon] ${flavor}: set icon on hwnd ${hwnd} (hIcon ${icons.big})`);
+        return true;
+    } catch (e) {
+        console.warn(`[window-icon] ${flavor}: WM_SETICON failed for hwnd ${hwnd}:`, e);
+        return false;
+    }
+}
+
+// Read the primary display's usable area. workArea excludes the taskbar and
+// other app bars, so anchoring to it guarantees the title bar stays reachable.
+// Returns null if electron is unavailable (unit tests, headless start-up).
+function getPrimaryWorkArea(): { workArea: PlacementRect; scaleFactor: number } | null {
+    try {
+        const { screen } = require('electron') as typeof import('electron');
+        const display = screen.getPrimaryDisplay();
+        return {
+            workArea: { ...display.workArea },
+            scaleFactor: display.scaleFactor || 1,
+        };
+    } catch (e) {
+        console.error('[window-tracker] could not read display work area:', e);
+        return null;
+    }
+}
+
+// Read a window's current size in DIPs. GetWindowRect reports physical pixels
+// while electron's workArea/toolbar rects are DIPs, so the two must be
+// reconciled before they are compared.
+function getWindowSizeDip(hwnd: number, scaleFactor: number): { width: number; height: number } | null {
+    try {
+        const buf = Buffer.alloc(16);
+        if (!GetWindowRect(hwnd, buf)) return null;
+        return {
+            width: (buf.readInt32LE(8) - buf.readInt32LE(0)) / scaleFactor,
+            height: (buf.readInt32LE(12) - buf.readInt32LE(4)) / scaleFactor,
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Single native move/resize call for a mirror window.
+ *
+ * Exactly one SetWindowPos per invocation on purpose: back-to-back
+ * SetWindowPos calls against a GStreamer swapchain window have crashed
+ * uxplay with 0xC0000005, so positioning and resizing are fused into one
+ * call rather than issued as two.
+ *
+ * `targetSize` null means move-only — SWP_NOSIZE is set and cx/cy are 0, so
+ * the window keeps the size its sink chose and the phone's aspect ratio is
+ * never stretched.
+ */
+function positionMirrorWindow(
+    hwnd: number,
+    tag: string,
+    targetSize: { width: number; height: number } | null
+): boolean {
+    const primary = getPrimaryWorkArea();
+    if (primary === null) return false;
+    const { workArea, scaleFactor } = primary;
+
+    try {
+        const currentSize = targetSize === null ? getWindowSizeDip(hwnd, scaleFactor) : null;
+
+        // Placement is computed in DIPs so the geometry matches the toolbar
+        // rect and the work area exactly.
+        const placement = computeMirrorPlacement({
+            workArea,
+            toolbarBounds,
+            size: targetSize,
+            currentSize,
+            gap: MIRROR_GAP,
+            padding: MIRROR_PADDING,
+        });
+
+        // SetWindowPos works in physical pixels, so scale the DIP result.
+        const physX = Math.round(placement.x * scaleFactor);
+        const physY = Math.round(placement.y * scaleFactor);
+        const moveOnly = placement.moveOnly;
+        const physW = moveOnly ? 0 : Math.round(placement.width * scaleFactor);
+        const physH = moveOnly ? 0 : Math.round(placement.height * scaleFactor);
+
+        console.log(`[window-tracker] Smart positioning (${tag}): Toolbar at x=${toolbarBounds?.x}, y=${toolbarBounds?.y}` +
+            ` w=${toolbarBounds?.width}, h=${toolbarBounds?.height}. Placing mirror at x=${physX}, y=${physY}` +
+            ` side=${placement.side}${placement.flipped ? ' (flipped)' : ''}` +
+            ` workArea: x=${workArea.x}, y=${workArea.y}, w=${workArea.width}, h=${workArea.height}` +
+            ` scale=${scaleFactor}` +
+            (moveOnly ? ' move-only (SWP_NOSIZE)' : ` size=${physW}x${physH}${placement.scaled ? ' (scaled to fit)' : ''}`) +
+            (placement.clamped ? ' (clamped)' : ''));
+
+        let flags = SWP_NOZORDER | SWP_SHOWWINDOW | SWP_NOACTIVATE;
+        if (moveOnly) flags |= SWP_NOSIZE;
+
+        const ok = SetWindowPos(hwnd, NULL_HWND, physX, physY, physW, physH, flags);
+
+        if (ok) {
+            console.log(`[window-tracker] ${tag}: SetWindowPos ok -> x=${physX}, y=${physY}`,
+                moveOnly ? '(size unchanged)' : `w=${physW}, h=${physH}`);
+        } else {
+            console.warn(`[window-tracker] ${tag}: SetWindowPos returned false for hwnd ${hwnd}`,
+                `target x=${physX} y=${physY} w=${physW} h=${physH} flags=0x${flags.toString(16)}`);
+        }
+
+        return ok;
+    } catch (e) {
+        console.error(`[window-tracker] ${tag}: positioning failed:`, e);
+        return false;
+    }
+}
+
+// ── Android (scrcpy) ─────────────────────────────────────────────────────────
+// scrcpy sizes its own window from the device's aspect ratio at spawn, so this
+// is always a move-only placement. It exists because the spawn-time
+// --window-x/--window-y snapshot goes stale as soon as the user drags the
+// toolbar.
+let androidPositioned = false;
+
+export function positionAndroidMirrorWindow(): boolean {
+    if (mirrorHwnd === null) return false;
+    applyMirrorIcon(mirrorHwnd, 'android');
+    const ok = positionMirrorWindow(mirrorHwnd, 'android', null);
+    // Only latch on success, so a failed SetWindowPos is retried on the next
+    // tick instead of leaving the window parked wherever scrcpy put it.
+    if (ok) androidPositioned = true;
+    return ok;
+}
+
+// Called from the scrcpy rect poller the moment the window is first found, so
+// the initial placement does not depend on scrcpy's own CLI flags.
+export function positionAndroidMirrorIfNeeded(): boolean {
+    if (mirrorHwnd === null || androidPositioned) return false;
+    return positionAndroidMirrorWindow();
+}
+
+// ── iOS (UxPlay/GStreamer) ───────────────────────────────────────────────────
+// Size-once-then-move-only. GStreamer creates the window at the raw stream
+// resolution, which is correct in aspect ratio but tiny on scaled displays, so
+// the first placement asserts a phone-shaped size. Every later placement is
+// move-only so re-positioning can never stretch the video.
+let iosSizeApplied = false;
+
 export function resizeIosMirrorWindow(): boolean {
     const h = findIosMirrorWindow();
     if (h === null) return false;
     iosMirrorHwnd = h;
-    try {
-        const { w, h: winH } = IPHONE_PRO;
 
-        // Position: place the mirror window to the right of the toolbar,
-        // vertically centered on the toolbar. If no toolbar bounds, use
-        // the primary display's work area left edge + 100px.
-        let posX: number;
-        let posY: number;
-        if (toolbarBounds) {
-            posX = toolbarBounds.x + toolbarBounds.width + 6;
-            posY = Math.round(toolbarBounds.y + (toolbarBounds.height - winH) / 2);
-        } else {
-            const { screen } = require('electron') as typeof import('electron');
-            const primary = screen.getPrimaryDisplay().workArea;
-            posX = primary.x + 100;
-            posY = Math.round(primary.y + (primary.height - winH) / 2);
-        }
+    const targetSize = iosSizeApplied ? null : { width: IPHONE_PRO.w, height: IPHONE_PRO.h };
+    applyMirrorIcon(h, 'ios');
+    const ok = positionMirrorWindow(h, 'ios', targetSize);
+    if (ok) iosSizeApplied = true;
 
-        // Ensure the window is within screen bounds
-        const { screen } = require('electron') as typeof import('electron');
-        const displays = screen.getAllDisplays();
-        let onScreen = false;
-        for (const d of displays) {
-            const wa = d.workArea;
-            if (posX + w > wa.x && posX < wa.x + wa.width &&
-                posY + winH > wa.y && posY < wa.y + wa.height) {
-                onScreen = true;
-                break;
-            }
-        }
-        if (!onScreen) {
-            const wa = screen.getPrimaryDisplay().workArea;
-            posX = Math.round(wa.x + (wa.width - w) / 2);
-            posY = Math.round(wa.y + (wa.height - winH) / 2);
-        }
+    // Re-apply title — GStreamer may reset it after resize
+    try { SetWindowTextW(h, IOS_MIRROR_TITLE); } catch { /* best effort */ }
 
-        // Resize AND move in one call
-        const ok = SetWindowPos(h, HWND_TOP, posX, posY, w, winH, SWP_NOACTIVATE);
-        if (ok) {
-            console.log('[ios-mirror] moved+resized window', h, 'to', posX, posY, w, 'x', winH);
-        } else {
-            console.warn('[ios-mirror] SetWindowPos returned false for', h);
-        }
+    return ok;
+}
 
-        // Re-apply title — GStreamer may reset it after resize
-        try { SetWindowTextW(h, IOS_MIRROR_TITLE); } catch { /* best effort */ }
-
-        return ok;
-    } catch (e) {
-        console.error('[ios-mirror] resize failed:', e);
-        return false;
-    }
+// Move-only reposition of the iOS mirror, used when the toolbar is dragged.
+// Safe to call repeatedly; it never touches the window's size.
+export function repositionIosMirrorWindow(): boolean {
+    if (iosMirrorHwnd === null) return false;
+    return positionMirrorWindow(iosMirrorHwnd, 'ios', null);
 }
 
 // Reset the found-window cache so the next poll re-discovers the window
@@ -465,4 +667,5 @@ export function resetIosWindowCache(): void {
     cachedIosHwnd = null;
     iosMirrorHwnd = null;
     iosCurrentRect = null;
+    iosSizeApplied = false;
 }

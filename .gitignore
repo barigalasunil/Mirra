@@ -10,6 +10,11 @@ mirrordesk/release/
 # Python venv (iOS support)
 mirrordesk/resources/ios/.venv/
 
+# Python build artifacts (iOS support)
+mirrordesk/resources/ios/dist/
+mirrordesk/resources/ios/build/
+mirrordesk/resources/ios/*.spec
+
 # Scrcpy resources (download via download.ps1)
 mirrordesk/resources/scrcpy/
 

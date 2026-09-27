@@ -218,14 +218,17 @@ function App() {
     }, []);
 
     const pollDevices = async () => {
-        const [androidDevs, iosResult] = await Promise.all([
+        const [androidResult, iosResult] = await Promise.allSettled([
             electron.adbDevices(),
             electron.iosDevices(),
         ]);
-        setDriversMissing(!!iosResult?.driversMissing && !driversBannerDismissedRef.current);
+        const androidDevs: AdbDevice[] = androidResult.status === 'fulfilled' ? (androidResult.value ?? []) : [];
+        const ios = iosResult.status === 'fulfilled' ? iosResult.value : null;
+        console.log('[pollDevices] results:', { android: androidDevs.length, ios: ios?.devices?.length ?? 0 });
+        setDriversMissing(!!ios?.driversMissing && !driversBannerDismissedRef.current);
         const all: DeviceEntry[] = [
             ...androidDevs.map((d: AdbDevice) => ({ kind: 'android' as const, id: d.id, name: d.model || d.id, model: d.model })),
-            ...(iosResult?.devices ?? []).map((d: IosDevice) => ({ kind: 'ios' as const, id: d.udid, name: d.name, productType: d.productType, iosVersion: d.iosVersion })),
+            ...(ios?.devices ?? []).map((d: IosDevice) => ({ kind: 'ios' as const, id: d.udid, name: d.name, productType: d.productType, iosVersion: d.iosVersion })),
         ];
         if (all.length > 0) {
             setSelectedDevice(prev => prev && all.find(d => d.id === prev.id && d.kind === prev.kind) ? prev : all[0]);
@@ -245,8 +248,16 @@ function App() {
     };
 
     const toggleMirror = async () => {
-        if (!selectedDevice) return;
-        if (isStarting) return;
+        console.log('[click] Start Mirror button clicked');
+        if (!selectedDevice) {
+            console.log('[click] early-return: selectedDevice is null');
+            return;
+        }
+        if (isStarting) {
+            console.log('[click] early-return: isStarting is true');
+            return;
+        }
+        console.log(`[click] device=${selectedDevice.id} kind=${selectedDevice.kind} isMirroring=${isMirroring}`);
 
         if (selectedDevice.kind === 'ios') {
             if (isStartingIos) return;
