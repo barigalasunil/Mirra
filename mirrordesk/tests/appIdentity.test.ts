@@ -20,6 +20,24 @@ function topLevelScalar(file: string, key: string): string | undefined {
     return line?.split(':').slice(1).join(':').trim().replace(/^['"]|['"]$/g, '');
 }
 
+/**
+ * Reader for a scalar nested one level under a top-level key, e.g. the
+ * `productName` inside `extraMetadata:`. Deliberately indentation-based rather
+ * than a YAML parse so the test needs no new dependency.
+ */
+function nestedScalar(file: string, parent: string, key: string): string | undefined {
+    const lines = fs
+        .readFileSync(path.join(root, file), 'utf8')
+        .split(/\r?\n/);
+    const start = lines.findIndex((l) => new RegExp(`^${parent}\\s*:`).test(l));
+    if (start === -1) return undefined;
+    // The child key must be indented further than its parent.
+    const child = lines
+        .slice(start + 1)
+        .find((l) => new RegExp(`^\\s+${key}\\s*:`).test(l) && !/^\s*#/.test(l));
+    return child?.split(':').slice(1).join(':').trim().replace(/^['"]|['"]$/g, '');
+}
+
 describe('flavour table', () => {
     it('covers exactly the three documented flavours', () => {
         expect([...ICON_FLAVORS]).toEqual(['main', 'android', 'ios']);
@@ -64,6 +82,20 @@ describe('flavour table', () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
         expect(detectFlavor(pkg.productName)).toBe('main');
     });
+
+    it.each(ICON_FLAVORS)(
+        '%s: extraMetadata.productName overrides package.json so the packaged app detects correctly',
+        (flavor) => {
+            // This is the packaged-build equivalent of the test above. The
+            // `files:` glob ships mirrordesk/package.json verbatim, whose
+            // productName is hardcoded to "Mirra", so without extraMetadata
+            // app.getName() returns "Mirra" in all three flavours and
+            // detectFlavor() collapses every packaged build to 'main' -- which
+            // is what puts the wrong icon on the window.
+            const { productName, configFile } = FLAVOR_CONFIG[flavor];
+            expect(nestedScalar(configFile, 'extraMetadata', 'productName')).toBe(productName);
+        }
+    );
 });
 
 describe('detectFlavor', () => {

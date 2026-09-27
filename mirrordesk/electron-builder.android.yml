@@ -2,6 +2,10 @@ appId: com.mirra.android
 productName: "Mirra Android"
 copyright: "Copyright © 2026 Mirra"
 
+# See electron-builder.yml for why this must match productName above.
+extraMetadata:
+  productName: "Mirra Android"
+
 directories:
   output: release/android
 

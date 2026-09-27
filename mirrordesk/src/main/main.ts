@@ -7,7 +7,7 @@ import Store from 'electron-store';
 import { listIosDevices, takeIosScreenshot, isPymobiledeviceInstalled } from './ios-utils';
 import { createTouchOverlayManager } from './touchOverlay';
 import { createIosWindowSync } from './iosWindowSync';
-import { getAppIconStatus, getCurrentFlavor } from './appIcon';
+import { getAppIconStatus, getCurrentFlavor, getAppIconBaseDir } from './appIcon';
 import { appUserModelIdFor } from './appIdentity';
 import {
     getMirrorRect,
@@ -215,6 +215,23 @@ async function detectDevPort(): Promise<number> {
 
 async function createWindow() {
     console.time('[main] window-to-visible');
+
+    // Logged explicitly because a packaged build that cannot find its icon
+    // fails silently: Electron falls back to its default icon and there is
+    // nothing in the log to explain it. Reports the flavour, the search root
+    // (process.resourcesPath when packaged, the repo's resources/ in dev) and
+    // whether the resolved file is actually on disk.
+    {
+        const status = getAppIconStatus(getCurrentFlavor());
+        console.log(
+            '[icon] flavour:', status.flavor,
+            '| base:', getAppIconBaseDir(),
+            '| resolved:', status.electronPath,
+            '| exists:', status.electronPath ? fs.existsSync(status.electronPath) : false,
+            '| validIco:', status.icoPath !== null
+        );
+    }
+
     mainWindow = new BrowserWindow({
         width: 64,
         height: 500,

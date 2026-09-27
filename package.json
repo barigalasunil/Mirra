@@ -1,6 +1,6 @@
 {
   "name": "mirra",
-  "version": "0.1.0",
+  "version": "0.1.5",
   "description": "Android & iOS screen mirroring for Windows",
   "author": "Your Name",
   "license": "Apache-2.0",
@@ -15,6 +15,7 @@
     "build:ios": "cd mirrordesk && npm run build:ios",
     "build:all": "cd mirrordesk && npm run build:all",
     "install-app": "cd mirrordesk && npm install",
-    "release": "git tag v0.1.0 && git push origin v0.1.0"
+    "release": "npm run release:tag && git push origin v$(node -p \"require('./package.json').version\")",
+    "release:tag": "git tag v$(node -p \"require('./package.json').version\") $(git rev-parse HEAD)"
   }
 }

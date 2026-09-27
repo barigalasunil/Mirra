@@ -2,6 +2,10 @@ appId: com.mirra.ios
 productName: "Mirra iOS"
 copyright: "Copyright © 2026 Mirra"
 
+# See electron-builder.yml for why this must match productName above.
+extraMetadata:
+  productName: "Mirra iOS"
+
 directories:
   output: release/ios
 
