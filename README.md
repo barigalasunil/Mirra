@@ -70,12 +70,12 @@ It sits as a compact **floating toolbar** beside your phone's mirrored screen, g
 
 Go to the **[Releases page](https://github.com/barigalasunil/Mirra/releases/latest)** and pick the right file:
 
-| File | Best for | Size |
-|------|----------|------|
-| `Mirra-portable.exe` | Android + iOS, no install needed | ~200 MB |
-| `Mirra-Setup.exe` | Android + iOS, with Start Menu shortcut | ~200 MB |
-| `Mirra-Android-portable.exe` | Android only, smaller download | ~80 MB |
-| `Mirra-iOS-portable.exe` | iPhone only | ~120 MB |
+| File | Best for |
+|------|----------|
+| `Mirra-*-portable.exe` | No install, just run it |
+| `Mirra-*-setup.exe` | Installer with Start Menu shortcut |
+
+> Both files include **Android and iOS** support — there is only one build.
 
 > ⚠️ **Important:** Download the `.exe` directly from the **Releases page** — not from the Actions tab.
 > The portable `.exe` runs directly — no installation, no admin rights needed. Just double-click.
@@ -85,13 +85,13 @@ Go to the **[Releases page](https://github.com/barigalasunil/Mirra/releases/late
 ## 🚀 Quick Start
 
 ### Option A — Portable (recommended)
-1. Download `Mirra-portable.exe` from [Releases](https://github.com/barigalasunil/Mirra/releases/latest)
+1. Download `Mirra-*-portable.exe` from [Releases](https://github.com/barigalasunil/Mirra/releases/latest)
 2. Double-click to launch — no installation needed
 3. Connect your device (USB for Android, Wi-Fi for iOS)
 4. Click **▶ Start Mirroring**
 
 ### Option B — Installer
-1. Download `Mirra-Setup.exe` from [Releases](https://github.com/barigalasunil/Mirra/releases/latest)
+1. Download `Mirra-*-setup.exe` from [Releases](https://github.com/barigalasunil/Mirra/releases/latest)
 2. Run the installer and follow the steps
 3. Launch Mirra from your Desktop or Start Menu shortcut
 
@@ -221,17 +221,12 @@ cd Mirra
 npm run install-app   # install dependencies
 npm run dev           # development mode
 npm run build         # Android + iOS combined
-npm run build:android # Android only
-npm run build:ios     # iOS only
-npm run build:all     # all three flavours
 ```
 
 ### Build outputs
 ```
 mirrordesk/
-├── release/combined/   →  Mirra-*-portable.exe  +  Mirra-*-setup.exe
-├── release/android/    →  Mirra-Android-*-portable.exe  +  setup
-└── release/ios/        →  Mirra-iOS-*-portable.exe  +  setup
+└── release/combined/   →  Mirra-*-portable.exe  +  Mirra-*-setup.exe
 ```
 
 ---

@@ -95,9 +95,7 @@ the `.exe` file directly. Do NOT download from the Actions tab
 
 | File | Use this if... |
 |------|---------------|
-| `Mirra-VERSION-portable.exe` | You want Android + iOS support |
-| `Mirra-Android-VERSION-portable.exe` | Android only, smaller download |
-| `Mirra-iOS-VERSION-portable.exe` | iPhone only |
+| `Mirra-VERSION-portable.exe` | You want Android + iOS support, no install |
 | `Mirra-VERSION-setup.exe` | Prefer an installer with Start Menu shortcut |
 
 **Portable = just double-click, no install needed.**
@@ -126,21 +124,19 @@ npm run dev
 |---|---|
 | `npm run dev` | Start dev mode (Vite + TypeScript watcher + Electron) |
 | `npm run build` | Build combined (Android + iOS) |
-| `npm run build:android` | Build Android-only flavour |
-| `npm run build:ios` | Build iOS-only flavour |
-| `npm run build:all` | Build all 3 flavours sequentially |
 | `npm run build:main` | Build only the main process (TypeScript) |
 | `npm run build:renderer` | Build only the renderer (TypeScript + Vite) |
 
 ### Build output
 
-The packaged app is output to `mirrordesk/release/` in 3 subfolders:
+The packaged app is output to `mirrordesk/release/combined/`:
 
 | Folder | Contents |
 |---|---|
 | `release/combined/` | `Mirra-VERSION-portable.exe`, `Mirra-VERSION-setup.exe` |
-| `release/android/` | `Mirra-Android-VERSION-portable.exe`, `Mirra-Android-VERSION-setup.exe` |
-| `release/ios/` | `Mirra-iOS-VERSION-portable.exe`, `Mirra-iOS-VERSION-setup.exe` |
+
+Both files contain Android **and** iOS support. There are no separate
+Android-only or iOS-only builds.
 
 ---
 
@@ -267,9 +263,7 @@ Mirra/
 │   ├── resources/
 │   │   ├── scrcpy/                # Bundled scrcpy binaries (adb, scrcpy, SDL2, FFmpeg)
 │   │   └── ios/                   # UxPlay + GStreamer + pymobiledevice3
-│   ├── electron-builder.yml           # Build config — Combined (Android + iOS)
-│   ├── electron-builder.android.yml   # Build config — Android only
-│   ├── electron-builder.ios.yml       # Build config — iOS only
+│   ├── electron-builder.yml           # Build config — combined (Android + iOS)
 │   ├── package.json
 │   ├── vite.config.ts
 │   ├── tailwind.config.js

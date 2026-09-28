@@ -5,13 +5,6 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      flavour:
-        description: 'Which build to run'
-        required: true
-        default: 'all'
-        type: choice
-        options: [all, combined, android, ios]
 
 permissions:
   contents: write
@@ -33,18 +26,6 @@ jobs:
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           echo "Building version $TAG_VERSION (from tag $GITHUB_REF_NAME)"
           npm version "$TAG_VERSION" --no-git-tag-version --allow-same-version
-
-      - name: Resolve flavour
-        id: flavour
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            FLAVOUR="${{ inputs.flavour }}"
-          else
-            FLAVOUR="all"
-          fi
-          echo "value=$FLAVOUR" >> "$GITHUB_OUTPUT"
-          echo "Building flavour(s): $FLAVOUR"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -81,31 +62,16 @@ jobs:
         run: npm run build:icons
 
       - name: Build Combined (Android + iOS)
-        if: contains(fromJSON('["all","combined"]'), steps.flavour.outputs.value)
         working-directory: mirrordesk
         run: npx electron-builder --config electron-builder.yml
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build Android flavour
-        if: contains(fromJSON('["all","android"]'), steps.flavour.outputs.value)
-        working-directory: mirrordesk
-        run: npx electron-builder --config electron-builder.android.yml
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build iOS flavour
-        if: contains(fromJSON('["all","ios"]'), steps.flavour.outputs.value)
-        working-directory: mirrordesk
-        run: npx electron-builder --config electron-builder.ios.yml
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: mirra-${{ steps.flavour.outputs.value }}
-          path: mirrordesk/release/*/*.exe
+          name: mirra-combined
+          path: mirrordesk/release/combined/*.exe
           if-no-files-found: error
 
       - name: Delete existing release if present
@@ -123,12 +89,12 @@ jobs:
           body: |
             ## Mirra ${{ github.ref_name }}
 
-            | File | Platform |
+            | File | Best for |
             |------|----------|
-            | `Mirra-*-portable.exe` | Android + iOS (combined) |
-            | `Mirra-*-setup.exe` | Android + iOS (combined, installer) |
-            | `Mirra-Android-*.exe` | Android only |
-            | `Mirra-iOS-*.exe` | iOS only |
+            | `Mirra-*-portable.exe` | No install, just run it |
+            | `Mirra-*-setup.exe` | Installer with Start Menu shortcut |
+
+            Both files contain Android **and** iOS support.
 
             ### Requirements
             - Windows 10/11 64-bit
@@ -136,7 +102,7 @@ jobs:
             - **iOS**: iPhone and PC on same Wi-Fi, iTunes/Apple Devices
               installed and "Apple Mobile Device Service" running, and the
               "Trust This Computer?" prompt accepted on that PC.
-          files: mirrordesk/release/*/*.exe
+          files: mirrordesk/release/combined/*.exe
           draft: false
           prerelease: false
         env:

@@ -136,8 +136,9 @@ const ts = () => {
 // set on BrowserWindow. Claiming our own AUMID makes the taskbar use the
 // window icon, which is what makes the logo show up before packaging.
 //
-// The id is per-flavour, because the three electron-builder configs are three
-// separate products. tests/appIdentity.test.ts asserts the table matches them.
+// The id is per-flavour. Only the combined build is packaged now, so
+// getCurrentFlavor() resolves to 'main' and this is always com.mirra.app.
+// tests/appIdentity.test.ts asserts it matches electron-builder.yml.
 app.setAppUserModelId(appUserModelIdFor(getCurrentFlavor()));
 
 const gotLock = app.requestSingleInstanceLock();

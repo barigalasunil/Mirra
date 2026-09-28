@@ -2,11 +2,10 @@ appId: com.mirra.app
 productName: Mirra
 copyright: "Copyright © 2026 Mirra"
 
-# Written into the packaged app's package.json. Without this, every flavour
-# would ship package.json's hardcoded productName ("Mirra"), so app.getName()
-# would return "Mirra" in all three and detectFlavor() in src/main/appIdentity.ts
-# would resolve every build to the 'main' flavour -- wrong window icon and wrong
-# AppUserModelID. Keep these three in sync with FLAVOR_CONFIG.
+# Written into the packaged app's package.json. Only the combined build is
+# produced, so this must stay in step with productName above and with
+# FLAVOR_CONFIG in src/main/appIdentity.ts -- app.getName() reads this value,
+# and a mismatch makes detectFlavor() pick the wrong window icon.
 extraMetadata:
   productName: Mirra
 

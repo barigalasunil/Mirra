@@ -4,6 +4,7 @@ import path from 'path';
 import {
     ICON_FLAVORS,
     FLAVOR_CONFIG,
+    BUILDER_CONFIG_FILE,
     detectFlavor,
     appUserModelIdFor,
     type IconFlavor,
@@ -50,27 +51,6 @@ describe('flavour table', () => {
         expect(id.length).toBeLessThanOrEqual(128);
     });
 
-    it.each(ICON_FLAVORS)('%s: appId matches its electron-builder config', (flavor) => {
-        // A mismatch would give the dev run and the packaged app separate
-        // taskbar identities, breaking pinning and grouping.
-        const { appId, configFile } = FLAVOR_CONFIG[flavor];
-        expect(topLevelScalar(configFile, 'appId')).toBe(appId);
-    });
-
-    it.each(ICON_FLAVORS)('%s: productName matches its electron-builder config', (flavor) => {
-        const { productName, configFile } = FLAVOR_CONFIG[flavor];
-        expect(topLevelScalar(configFile, 'productName')).toBe(productName);
-    });
-
-    it.each(ICON_FLAVORS)('%s: win.icon points at its own generated ico', (flavor) => {
-        const { iconBase, configFile } = FLAVOR_CONFIG[flavor];
-        expect(topLevelScalar(configFile, 'icon')).toBe(`resources/${iconBase}.ico`);
-    });
-
-    it.each(ICON_FLAVORS)('%s: config file exists', (flavor) => {
-        expect(fs.existsSync(path.join(root, FLAVOR_CONFIG[flavor].configFile))).toBe(true);
-    });
-
     it('gives every flavour a distinct appId and productName', () => {
         const ids = ICON_FLAVORS.map((f) => FLAVOR_CONFIG[f].appId);
         const names = ICON_FLAVORS.map((f) => FLAVOR_CONFIG[f].productName);
@@ -83,19 +63,63 @@ describe('flavour table', () => {
         expect(detectFlavor(pkg.productName)).toBe('main');
     });
 
-    it.each(ICON_FLAVORS)(
-        '%s: extraMetadata.productName overrides package.json so the packaged app detects correctly',
-        (flavor) => {
-            // This is the packaged-build equivalent of the test above. The
-            // `files:` glob ships mirrordesk/package.json verbatim, whose
-            // productName is hardcoded to "Mirra", so without extraMetadata
-            // app.getName() returns "Mirra" in all three flavours and
-            // detectFlavor() collapses every packaged build to 'main' -- which
-            // is what puts the wrong icon on the window.
-            const { productName, configFile } = FLAVOR_CONFIG[flavor];
-            expect(nestedScalar(configFile, 'extraMetadata', 'productName')).toBe(productName);
+    it('gives each icon variant a distinct iconBase', () => {
+        // The scrcpy window needs 'icon-android' and the UxPlay window needs
+        // 'icon-ios' even though only the combined app package is built, so
+        // these three must never collide.
+        const bases = ICON_FLAVORS.map((f) => FLAVOR_CONFIG[f].iconBase);
+        expect(new Set(bases).size).toBe(bases.length);
+        expect(bases).toEqual(['icon', 'icon-android', 'icon-ios']);
+    });
+
+    it.each(ICON_FLAVORS)('%s: its generated ico exists in resources/', (flavor) => {
+        expect(fs.existsSync(path.join(root, 'resources', `${FLAVOR_CONFIG[flavor].iconBase}.ico`))).toBe(true);
+    });
+});
+
+/**
+ * Only one app package is built now (the combined one), so these assert
+ * against electron-builder.yml alone. The per-flavour builder configs were
+ * deleted when the split Android-only/iOS-only builds were dropped.
+ */
+describe('combined build config', () => {
+    it('the builder config exists', () => {
+        expect(fs.existsSync(path.join(root, BUILDER_CONFIG_FILE))).toBe(true);
+    });
+
+    it('appId matches the config, or the dev run and packaged app get separate taskbar identities', () => {
+        const { appId } = FLAVOR_CONFIG.main;
+        expect(topLevelScalar(BUILDER_CONFIG_FILE, 'appId')).toBe(appId);
+    });
+
+    it('productName matches the config', () => {
+        const { productName } = FLAVOR_CONFIG.main;
+        expect(topLevelScalar(BUILDER_CONFIG_FILE, 'productName')).toBe(productName);
+    });
+
+    it('win.icon points at the combined ico', () => {
+        const { iconBase } = FLAVOR_CONFIG.main;
+        expect(topLevelScalar(BUILDER_CONFIG_FILE, 'icon')).toBe(`resources/${iconBase}.ico`);
+    });
+
+    it('extraMetadata.productName overrides package.json so the packaged app detects correctly', () => {
+        // Without this, the packaged app would report package.json's
+        // productName anyway; the assertion pins the two together so the
+        // packaged name cannot drift from the config.
+        const { productName } = FLAVOR_CONFIG.main;
+        expect(nestedScalar(BUILDER_CONFIG_FILE, 'extraMetadata', 'productName')).toBe(productName);
+    });
+
+    it('ships all three icos at runtime, not just its own', () => {
+        // The mirror windows load icon-android.ico / icon-ios.ico at runtime, so
+        // the combined package must carry all three even though win.icon only
+        // stamps one.
+        const yml = fs.readFileSync(path.join(root, BUILDER_CONFIG_FILE), 'utf8');
+        for (const flavor of ICON_FLAVORS) {
+            const { iconBase } = FLAVOR_CONFIG[flavor];
+            expect(yml).toMatch(new RegExp(`from: resources/${iconBase}\\.ico`));
         }
-    );
+    });
 });
 
 describe('detectFlavor', () => {

@@ -11,9 +11,6 @@
   "scripts": {
     "dev": "cd mirrordesk && npm run dev",
     "build": "cd mirrordesk && npm run build",
-    "build:android": "cd mirrordesk && npm run build:android",
-    "build:ios": "cd mirrordesk && npm run build:ios",
-    "build:all": "cd mirrordesk && npm run build:all",
     "install-app": "cd mirrordesk && npm install",
     "release": "npm run release:tag && git push origin v$(node -p \"require('./package.json').version\")",
     "release:tag": "git tag v$(node -p \"require('./package.json').version\") $(git rev-parse HEAD)"
