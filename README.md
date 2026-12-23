@@ -10,7 +10,7 @@ Android and iOS screen mirroring for Windows, with screenshot, recording and kee
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-lightgrey)](https://github.com/barigalasunil/Mirra/releases/latest)
 
-[Website](https://barigalasunil.github.io/Mirra/) · [Download](#download) · [Android](#android-setup) · [iOS](#ios-setup) · [Toolbar](#the-toolbar) · [Build](#build-from-source) · [FAQ](#faq)
+[Website](https://barigalasunil.github.io/Mirra/) · [Download](#download) · [Android](#android-setup) · [iOS](#ios-setup) · [Toolbar](#the-toolbar) · [Build](#build-from-source) · [FAQ](#faq) · [Privacy](https://barigalasunil.github.io/Mirra/privacy.html)
 
 <img src="assets/brand/social-preview.png" alt="Mirra toolbar in dark and light themes" width="820" />
 
