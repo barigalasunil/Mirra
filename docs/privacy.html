@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy - Mirra</title>
+<meta name="description" content="Privacy policy for Mirra, a free open-source Android and iOS screen mirroring app for Windows.">
+<link rel="canonical" href="https://barigalasunil.github.io/Mirra/privacy.html">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+:root{--bg:#0F1216;--text:#E8EAED;--mute:#9AA1A9;--line:#232A32;--blue:#6FB0F0}
+@media (prefers-color-scheme:light){:root{--bg:#FFFFFF;--text:#14181D;--mute:#5A626B;--line:#E1E5EA;--blue:#1F6FBF}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:48px 20px 80px}
+a{color:var(--blue)}
+.top{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:var(--text);margin-bottom:32px}
+.top img{width:28px;height:28px}
+h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:21px;margin:34px 0 6px}
+p,li{margin:8px 0}
+.date{color:var(--mute);margin:0 0 24px}
+hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+</style>
+</head>
+<body>
+<main>
+<a class="top" href="./"><img src="logo.svg" alt="">Mirra</a>
+<h1>Privacy policy</h1>
+<p class="date">Last updated: 23 December 2026</p>
+
+<p>Mirra is a free, open-source Windows app that mirrors an Android or iOS screen to your PC and adds screenshot and recording buttons. It is made by Sunil Barigala. This page explains what the app does with your data. The short version: it collects nothing.</p>
+
+<h2>What Mirra collects</h2>
+<p>Nothing. Mirra has no accounts, no sign-in, no analytics, no crash reporting, no advertising and no telemetry. The app does not send any information about you or your devices to me or to anyone else.</p>
+
+<h2>What stays on your PC</h2>
+<ul>
+<li>Your phone's screen is shown in a window on your PC. It is not recorded or stored unless you press the screenshot or record button.</li>
+<li>Screenshots and recordings are saved only where you choose, or copied to your clipboard. They are never uploaded.</li>
+<li>Mirra keeps a few settings (theme, always-on-top, quick screenshot mode) in a local settings file on your PC.</li>
+</ul>
+
+<h2>How the app connects</h2>
+<ul>
+<li><strong>Android:</strong> over your USB cable, using adb and scrcpy that are bundled with the app. Android shows a USB debugging prompt that you approve on the phone.</li>
+<li><strong>iOS:</strong> over your local Wi-Fi network using AirPlay (UxPlay). Device detection and screenshots use the USB cable and Apple's own USB service on your PC.</li>
+<li>These connections are between your PC and your phone. Mirra does not need the internet to work.</li>
+</ul>
+
+<h2>Network and firewall</h2>
+<p>For iOS mirroring Windows may ask you to allow Mirra through the firewall on your private network, so your iPhone can find your PC. Mirra only adds rules with fixed names for its own receiver, and you can remove them in Windows Firewall at any time.</p>
+
+<h2>Third-party software</h2>
+<p>Mirra bundles open-source tools that run on your PC: scrcpy, adb, UxPlay and pymobiledevice3. They run locally and are not set up by Mirra to send data anywhere. Their source code is linked from the <a href="https://github.com/barigalasunil/Mirra#credits">credits section</a> of the project page.</p>
+
+<h2>Children</h2>
+<p>Mirra does not collect personal information from anyone, including children.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be posted on this page with a new date.</p>
+
+<hr>
+<h2>Contact</h2>
+<p>Questions: <a href="mailto:suneel.barigala@gmail.com">suneel.barigala@gmail.com</a> or open an issue on <a href="https://github.com/barigalasunil/Mirra/issues">GitHub</a>.</p>
+</main>
+</body>
+</html>

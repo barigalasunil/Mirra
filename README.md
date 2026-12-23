@@ -218,4 +218,4 @@ UxPlay and pymobiledevice3 ship as separate executables, and their source is at 
 
 Pull requests are welcome. Please open an issue first for anything large. Bugs and ideas go in [issues](https://github.com/barigalasunil/Mirra/issues/new).
 
-Made by [Sunil Barigala](https://github.com/barigalasunil). Licensed under [Apache 2.0](LICENSE).
+Made by [Sunil Barigala](https://github.com/barigalasunil). Licensed under [Apache 2.0](LICENSE). [Privacy policy](https://barigalasunil.github.io/Mirra/privacy.html).
