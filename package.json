@@ -1,7 +1,7 @@
 {
   "name": "mirra",
-  "version": "0.1.7",
-  "description": "Android & iOS screen mirroring for Windows",
+  "version": "0.1.8",
+  "description": "Android and iOS screen mirroring for Windows",
   "author": "barigalasunil",
   "license": "Apache-2.0",
   "repository": {

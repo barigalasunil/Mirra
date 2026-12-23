@@ -2,8 +2,8 @@
   "name": "mirra",
   "productName": "Mirra",
   "private": true,
-  "version": "0.1.7",
-  "description": "Mirra - Android & iOS screen mirroring desktop app",
+  "version": "0.1.8",
+  "description": "Mirra - Android and iOS screen mirroring desktop app",
   "author": "barigalasunil",
   "repository": {
     "type": "git",
