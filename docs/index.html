@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mirra – Android &amp; iOS screen mirroring for Windows</title>
+<meta name="description" content="Free, open-source Android and iOS screen mirroring for Windows, with one-click screenshots, MP4 recording and a floating toolbar. Built on scrcpy and AirPlay.">
+<link rel="canonical" href="https://barigalasunil.github.io/Mirra/">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#0B0E14">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mirra">
+<meta property="og:title" content="Mirra – Android &amp; iOS screen mirroring for Windows">
+<meta property="og:description" content="Free and open source. Mirror your phone, grab screenshots, record to MP4, all from a small floating toolbar.">
+<meta property="og:url" content="https://barigalasunil.github.io/Mirra/">
+<meta property="og:image" content="https://barigalasunil.github.io/Mirra/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mirra logo beside an Android phone and an iPhone, with the text: Mirror Android and iOS to your Windows PC.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mirra – Android &amp; iOS screen mirroring for Windows">
+<meta name="twitter:description" content="Free and open source. Mirror your phone, grab screenshots, record to MP4, all from a small floating toolbar.">
+<meta name="twitter:image" content="https://barigalasunil.github.io/Mirra/og-image.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0E14;--bg2:#121722;--card:#141A26;--line:rgba(255,255,255,.09);--text:#EEF2F8;--mute:#93A0B6;--blue:#378ADD;--green:#3DDC84;--violet:#A78BFA;--r:18px}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#F6F8FC;--bg2:#fff;--card:#fff;--line:rgba(15,25,45,.1);--text:#0E1626;--mute:#56647A}}
+:root[data-theme=light]{--bg:#F6F8FC;--bg2:#fff;--card:#fff;--line:rgba(15,25,45,.1);--text:#0E1626;--mute:#56647A}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;text-decoration:none}
+.logo img{width:32px;height:32px}
+nav .links{display:flex;gap:22px;font-size:15px;color:var(--mute)}
+nav .links a{text-decoration:none}nav .links a:hover{color:var(--text)}
+.hero{position:relative;text-align:center;padding:56px 0 40px}
+.hero:before{content:"";position:absolute;inset:-60px -20px auto;height:520px;z-index:-1;background:radial-gradient(520px 320px at 50% 30%,rgba(55,138,221,.28),transparent 70%),radial-gradient(360px 240px at 75% 55%,rgba(167,139,250,.18),transparent 70%),radial-gradient(320px 220px at 25% 60%,rgba(61,220,132,.12),transparent 70%)}
+.hero img.l{width:132px;height:132px}
+h1{font-size:clamp(36px,6vw,64px);line-height:1.05;letter-spacing:-.03em;margin:12px 0 16px}
+h1 span{background:linear-gradient(90deg,var(--green),var(--blue) 50%,var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{max-width:620px;margin:0 auto;color:var(--mute);font-size:19px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:30px 0 14px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid var(--line);background:var(--card)}
+.btn.p{background:linear-gradient(135deg,#4A9BEF,#2A6FC4);border-color:transparent;color:#fff;box-shadow:0 8px 28px rgba(55,138,221,.35)}
+.btn:hover{transform:translateY(-1px)}
+.note{font-size:14px;color:var(--mute)}
+.shot{margin:42px auto 0;max-width:900px;border-radius:20px;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.shot img{display:block;width:100%;height:auto}
+section{padding:64px 0}
+h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 30px;max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.card h3{margin:10px 0 4px;font-size:17px}.card p{margin:0;color:var(--mute);font-size:15px}
+.ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:19px;background:rgba(55,138,221,.15)}
+.ic.g{background:rgba(61,220,132,.15)}.ic.v{background:rgba(167,139,250,.17)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:15px}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;padding:0;list-style:none}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.steps li:before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;margin-bottom:10px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;cursor:pointer}
+.tab[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.panel{display:none}.panel.on{display:block}
+pre{margin:0;background:#0A0D13;color:#DDE6F5;border:1px solid var(--line);border-radius:14px;padding:16px 56px 16px 18px;font:14px/1.7 "DM Mono",ui-monospace,Consolas,monospace;overflow:auto;position:relative}
+.copy{position:absolute;right:10px;top:10px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#DDE6F5;font:12px "DM Sans",sans-serif;cursor:pointer}
+.box{position:relative}
+.warn{margin-top:14px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,190,60,.4);background:rgba(255,190,60,.08);font-size:14.5px}
+footer{padding:36px 0 56px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:640px){nav .links{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#"><img src="logo.svg" alt="">Mirra</a>
+    <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="https://github.com/barigalasunil/Mirra">GitHub</a></div>
+  </nav>
+
+  <header class="hero">
+    <img class="l" src="loader.svg" alt="Mirra logo">
+    <h1>Mirror <span>Android &amp; iOS</span><br>to your Windows PC.</h1>
+    <p class="sub">A free, open-source floating toolbar for mirroring your phone, taking screenshots and recording to MP4. No account, no ads, no subscription.</p>
+    <div class="cta">
+      <a class="btn p" href="https://github.com/barigalasunil/Mirra/releases/latest">⬇ Download for Windows</a>
+      <a class="btn" href="https://github.com/barigalasunil/Mirra">★ Star on GitHub</a>
+    </div>
+    <div class="note">Windows 10 / 11 · 64-bit · Apache 2.0</div>
+    <div class="shot"><img src="og-image.png" alt="Mirra mirroring an Android phone and an iPhone" width="1200" height="630"></div>
+  </header>
+
+  <section id="features">
+    <h2>Everything on one small toolbar</h2>
+    <p class="lead">Mirra stays out of the way: a narrow strip of icons next to your phone's screen.</p>
+    <div class="grid">
+      <div class="card"><div class="ic g">🤖</div><h3>Android over USB</h3><p>Smooth mirroring and mouse-as-touch control, powered by scrcpy.</p></div>
+      <div class="card"><div class="ic v">🍎</div><h3>iOS over AirPlay</h3><p>Pick “Mirra Cast” in Control Center. Nothing to install on the iPhone.</p></div>
+      <div class="card"><div class="ic">📸</div><h3>Screenshots</h3><p>Copy or save, or use quick mode to copy straight to the clipboard. Full-page capture on Android.</p></div>
+      <div class="card"><div class="ic">🎥</div><h3>MP4 recording</h3><p>Record the Android screen to a file while you keep working.</p></div>
+      <div class="card"><div class="ic">💡</div><h3>Keep awake</h3><p>Stop the phone sleeping in the middle of a demo or test run.</p></div>
+      <div class="card"><div class="ic">🌗</div><h3>Dark &amp; light</h3><p>Always-on-top pin, theme switch and hover labels on every icon.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="lead">Three steps from cable to mirror.</p>
+    <ol class="steps">
+      <li><b>Connect</b><br><span class="note">Android: enable USB debugging and plug in. iPhone: join the same Wi-Fi as your PC.</span></li>
+      <li><b>Start mirroring</b><br><span class="note">Pick your device in Mirra and press play. Allow the Windows firewall prompt for iOS.</span></li>
+      <li><b>Capture</b><br><span class="note">Use the toolbar for screenshots, recording and keep-awake.</span></li>
+    </ol>
+    <div style="height:26px"></div>
+    <table>
+      <tr><th></th><th>Android</th><th>iOS</th></tr>
+      <tr><td>Mirroring</td><td>✅ USB</td><td>✅ AirPlay (Wi-Fi)</td></tr>
+      <tr><td>Touch control</td><td>✅</td><td>View-only</td></tr>
+      <tr><td>Screenshot</td><td>✅ + full-page</td><td>✅</td></tr>
+      <tr><td>Recording</td><td>✅</td><td>Not yet</td></tr>
+      <tr><td>Wireless</td><td>Coming soon</td><td>✅</td></tr>
+    </table>
+  </section>
+
+  <section id="install">
+    <h2>Get Mirra</h2>
+    <p class="lead">Pick whichever route works on your PC.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-t="dl">Download</button>
+      <button class="tab" role="tab" aria-selected="false" data-t="src">From source</button>
+    </div>
+    <div class="panel on" id="p-dl">
+      <p>Grab <code>Mirra-&lt;version&gt;-portable.exe</code> (no install) or <code>-setup.exe</code> (installer) from the <a href="https://github.com/barigalasunil/Mirra/releases/latest">latest release</a>.</p>
+      <div class="warn"><b>Windows may warn you.</b> The app is not code-signed yet. SmartScreen: <i>More info → Run anyway</i>. Windows 11 Smart App Control has no “Run anyway”; build from source, or turn Smart App Control off in Windows Security.</div>
+    </div>
+    <div class="panel" id="p-src">
+      <div class="box"><pre><code>git clone https://github.com/barigalasunil/Mirra.git
+cd Mirra
+npm run install-app
+npm run dev</code></pre><button class="copy" data-c="git clone https://github.com/barigalasunil/Mirra.git&#10;cd Mirra&#10;npm run install-app&#10;npm run dev">Copy</button></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>© 2026 Sunil Barigala · Apache 2.0 · Built on scrcpy, UxPlay and pymobiledevice3</span>
+    <span><a href="https://github.com/barigalasunil/Mirra">GitHub</a> · <a href="https://github.com/barigalasunil/Mirra/issues">Report an issue</a></span>
+  </footer>
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.setAttribute('aria-selected',x===t)});
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('on',p.id==='p-'+t.dataset.t)});
+})});
+document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){
+  var done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1400)};
+  if(navigator.clipboard){navigator.clipboard.writeText(b.dataset.c).then(done,function(){})}
+})});
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { app } from 'electron';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import type { IosDevice } from '../shared/types';
+import { probeUsbmux } from './usbmuxProbe';
 
 // Two ways to reach pymobiledevice3:
 //
@@ -129,7 +130,7 @@ export async function runPmd3(args: string[], timeoutMs?: number): Promise<strin
             {
                 cwd,
                 env: { ...process.env },
-                windowsHide: false,
+                windowsHide: true,
                 maxBuffer: 5 * 1024 * 1024,
             },
             (error, stdout, stderr) => {
@@ -176,21 +177,47 @@ export async function runPmd3(args: string[], timeoutMs?: number): Promise<strin
 //
 // The result is also reused for a short window, so back-to-back polls right
 // after a completion do not each pay the full extraction cost.
-const IN_FLIGHT_TTL_MS = 5000;
+const IN_FLIGHT_TTL_MS = 30000;
 
 let inFlight: Promise<IosDevice[]> | null = null;
 let lastResult: { devices: IosDevice[]; at: number } | null = null;
+// Serial numbers the last pymobiledevice3 query was made for. While the cheap
+// usbmux probe keeps reporting the same set, the cached names are reused.
+let lastSerialsKey: string | null = null;
 
 export async function listIosDevices(): Promise<IosDevice[]> {
     if (inFlight) return inFlight;
-    if (lastResult && Date.now() - lastResult.at < IN_FLIGHT_TTL_MS) {
-        return lastResult.devices;
+
+    // Fast path: one tiny TCP call, no process spawned.
+    const serials = await probeUsbmux();
+    if (serials !== null) {
+        const key = serials.join('|');
+        if (serials.length === 0) {
+            lastSerialsKey = key;
+            lastResult = { devices: [], at: Date.now() };
+            return [];
+        }
+        if (lastResult && key === lastSerialsKey) {
+            // Same phones as last time. Reuse the answer; if the last lookup
+            // came back empty (e.g. not trusted yet), retry only occasionally.
+            if (lastResult.devices.length > 0 || Date.now() - lastResult.at < IN_FLIGHT_TTL_MS) {
+                return lastResult.devices;
+            }
+        }
+        if (inFlight) return inFlight;
+        lastSerialsKey = key;
+        inFlight = queryIosDevices().finally(() => { inFlight = null; });
+        return inFlight;
     }
 
-    inFlight = queryIosDevices().finally(() => {
-        inFlight = null;
-    });
-    return inFlight;
+    // Apple's usbmux service is not reachable (iTunes / Apple Devices is not
+    // installed, or its service is stopped). pymobiledevice3 talks to that very
+    // same service on Windows, so it cannot find a device either, and spawning
+    // the ~15s onefile bundle here only burns CPU and disk (and an antivirus
+    // scan) for an empty answer. Report "no devices"; the next poll probes
+    // again within seconds, so a device is picked up as soon as the service is up.
+    lastResult = { devices: [], at: Date.now() };
+    return [];
 }
 
 async function queryIosDevices(): Promise<IosDevice[]> {
@@ -201,7 +228,6 @@ async function queryIosDevices(): Promise<IosDevice[]> {
     }
     try {
         const output = await runPmd3(['usbmux', 'list']);
-        console.log(`[iOS] Output to parse:`, output);
 
         if (!output) {
             console.warn('[iOS] Output is empty');
@@ -235,6 +261,7 @@ async function queryIosDevices(): Promise<IosDevice[]> {
 export function resetIosDeviceCache(): void {
     inFlight = null;
     lastResult = null;
+    lastSerialsKey = null;
 }
 
 // Take a screenshot of the given iOS device.

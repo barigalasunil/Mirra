@@ -2,11 +2,11 @@
   "name": "mirra",
   "version": "0.1.5",
   "description": "Android & iOS screen mirroring for Windows",
-  "author": "Your Name",
+  "author": "barigalasunil",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/YOUR_USERNAME/mirra"
+    "url": "https://github.com/barigalasunil/Mirra.git"
   },
   "scripts": {
     "dev": "cd mirrordesk && npm run dev",

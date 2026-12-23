@@ -1,0 +1,64 @@
+# Microsoft Store package (MSIX/APPX). The Store re-signs it with Microsoft's
+# certificate, so it needs no code-signing certificate of your own.
+#
+#   npm run build:msix        ->  release/msix/Mirra-<version>-store.appx
+#
+# Fill the three REPLACE_ values from Partner Center:
+#   Product management > Product identity
+#     Package/Identity/Name                  -> appx.identityName
+#     Package/Identity/Publisher             -> appx.publisher   (looks like CN=XXXXXXXX-XXXX-...)
+#     Package/Properties/PublisherDisplayName -> appx.publisherDisplayName
+appId: com.mirra.app
+productName: Mirra
+copyright: "Copyright © 2026 Mirra"
+
+extraMetadata:
+  productName: Mirra
+
+directories:
+  output: release/msix
+  buildResources: build
+
+files:
+  - dist-main/**/*
+  - dist/**/*
+  - package.json
+
+win:
+  target:
+    - target: appx
+      arch: [x64]
+  icon: resources/icon.ico
+  signAndEditExecutable: false
+
+appx:
+  identityName: REPLACE_IDENTITY_NAME
+  publisher: REPLACE_PUBLISHER_CN
+  publisherDisplayName: REPLACE_PUBLISHER_DISPLAY_NAME
+  applicationId: Mirra
+  displayName: Mirra
+  backgroundColor: "#0E1117"
+  languages: [en-US]
+  artifactName: "Mirra-${version}-store.${ext}"
+
+extraResources:
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: resources/icon-android.ico
+    to: icon-android.ico
+  - from: resources/icon-ios.ico
+    to: icon-ios.ico
+  - from: resources/app
+    to: app
+  - from: resources/scrcpy
+    to: scrcpy
+  - from: resources/ios
+    to: ios
+    filter:
+      - "**/*"
+      - "!.venv/**"
+      - "!dist/**"
+
+asarUnpack:
+  - "**/*.node"
+  - "resources/**"

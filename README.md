@@ -1,35 +1,39 @@
 <div align="center">
-<img src="mirrordesk/resources/icon.png" alt="Mirra" width="96" height="96" />
+
+<img src="assets/brand/mirra-loader.svg" alt="Mirra" width="128" height="128" />
 
 # Mirra
 
-**Free, open-source Android & iOS screen mirroring for Windows**
+### Mirror Android & iOS to your Windows PC.
 
-Mirror your phone and get one-click screenshots, screen recording and device controls from a small floating toolbar.
+Free and open source. A small floating toolbar for mirroring, screenshots and screen recording. No account, no ads, no subscription.
 
-[![Release](https://img.shields.io/github/v/release/barigalasunil/Mirra?style=for-the-badge&label=Download&color=blue)](https://github.com/barigalasunil/Mirra/releases/latest)
-[![License](https://img.shields.io/badge/License-Apache%202.0-green?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-lightgrey?style=for-the-badge&logo=windows)](https://github.com/barigalasunil/Mirra/releases/latest)
+[![Release](https://img.shields.io/github/v/release/barigalasunil/Mirra?style=for-the-badge&label=Download&color=378ADD)](https://github.com/barigalasunil/Mirra/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/barigalasunil/Mirra/total?style=for-the-badge&color=3DDC84)](https://github.com/barigalasunil/Mirra/releases)
+[![License](https://img.shields.io/badge/License-Apache%202.0-A78BFA?style=for-the-badge)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/barigalasunil/Mirra/releases/latest)
 
-[Download](#-download) · [Android setup](#-android-setup) · [iOS setup](#-ios-setup) · [Tutorials](#-video-tutorials) · [Toolbar](#-using-the-toolbar) · [Build from source](#-build-from-source) · [FAQ](#-faq)
+[Website](https://barigalasunil.github.io/Mirra/) · [Download](#-get-mirra) · [Android](#-android-setup) · [iOS](#-ios-setup) · [Toolbar](#-using-the-toolbar) · [Build](#-build-from-source) · [FAQ](#-faq)
+
+<img src="assets/brand/social-preview.png" alt="Mirra mirroring an Android phone and an iPhone" width="860" />
 
 </div>
 
 ---
 
-## What is Mirra?
+## ✨ What is Mirra?
 
-Mirra is a lightweight Windows app that mirrors an **Android** or **iOS** device on your PC. It runs as a compact, always-on-top toolbar next to the mirrored screen, so screenshots and recordings are one click away. No account, no ads, no subscription.
+Mirra mirrors an **Android** or **iOS** device on your PC and keeps screenshots and recordings one click away. It runs as a compact, always-on-top toolbar beside the mirrored screen.
 
-Android mirroring is powered by [scrcpy](https://github.com/Genymobile/scrcpy). iOS mirroring uses Apple's AirPlay protocol through [UxPlay](https://github.com/FDH2/UxPlay), so nothing needs to be installed on the iPhone.
+Android mirroring is powered by [scrcpy](https://github.com/Genymobile/scrcpy). iOS mirroring uses Apple's AirPlay protocol through [UxPlay](https://github.com/FDH2/UxPlay), so nothing needs installing on the iPhone.
 
-| | Android | iOS |
+| | 🤖 Android | 🍎 iOS |
 |:--|:--:|:--:|
 | Screen mirroring | ✅ USB | ✅ AirPlay (Wi-Fi) |
 | Touch / mouse control | ✅ | ❌ View-only (AirPlay limitation) |
 | Screenshot, copy or save | ✅ plus quick-copy mode | ✅ |
-| Full-page (scrolling) screenshot | ✅ | ❌ Not available |
-| Screen recording (MP4) | ✅ | ❌ Not available |
+| Full-page (scrolling) screenshot | ✅ | ❌ |
+| Screen recording (MP4) | ✅ | ❌ |
 | Keep screen awake | ✅ | — |
 | Wireless mirroring | 🔜 Coming soon | ✅ AirPlay |
 | Always-on-top toolbar, dark/light theme | ✅ | ✅ |
@@ -38,32 +42,52 @@ Android mirroring is powered by [scrcpy](https://github.com/Genymobile/scrcpy). 
 
 ## 🎬 Video tutorials
 
-### Android — getting started
+### Android: getting started
 
 [![Android tutorial](https://img.youtube.com/vi/H4BXdJYdOlg/maxresdefault.jpg)](https://youtube.com/shorts/H4BXdJYdOlg)
 
-*▶ Mirra Android setup and screen mirroring.*
+### iOS: AirPlay mirroring
 
-### iOS — AirPlay mirroring
+> 📺 **Tutorial coming soon.** The written walkthrough is in [iOS setup](#-ios-setup).
 
-> 📺 **Tutorial coming soon.** See [iOS setup](#-ios-setup) for the written walkthrough.
+<!-- When the iOS video is ready, replace the quote above with:
+[![iOS tutorial](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://youtube.com/watch?v=VIDEO_ID)
+-->
 
 ---
 
-## 📥 Download
+## 📥 Get Mirra
 
-Get the latest build from the **[Releases page](https://github.com/barigalasunil/Mirra/releases/latest)**:
+Pick whichever route suits you.
+
+### Option 1: Download the app
+
+From the **[Releases page](https://github.com/barigalasunil/Mirra/releases/latest)**:
 
 | File | Use it if you want |
 |------|--------------------|
 | `Mirra-<version>-portable.exe` | No installation, just double-click |
-| `Mirra-<version>-setup.exe` | A normal installer with Start Menu and Desktop shortcuts |
+| `Mirra-<version>-setup.exe` | An installer with Start Menu and Desktop shortcuts |
 
-Both contain Android and iOS support. Download from **Releases**, not from the Actions tab.
+Both include Android and iOS support. Requires Windows 10 or 11 (64-bit).
 
-**Requirements:** Windows 10 or 11 (64-bit).
+### Option 2: Build it yourself
 
-> Windows SmartScreen may warn about an unrecognised publisher because the app is not code-signed. Click **More info → Run anyway**. The full source is in this repo if you would rather build it yourself.
+See [Build from source](#-build-from-source). Nothing you build locally carries the "downloaded from the internet" mark, so Windows does not warn about it.
+
+---
+
+## 🛡 Windows security warnings
+
+Mirra is **not code-signed yet**, so Windows may react to the downloaded `.exe`:
+
+| What you see | What to do |
+|--------------|------------|
+| **SmartScreen** "Windows protected your PC" | Click **More info → Run anyway**. |
+| **Smart App Control** (some Windows 11 PCs) blocks it with no "Run anyway" | Build from source, or turn Smart App Control off in *Windows Security → App & browser control → Smart App Control*. Turning it off is permanent until Windows is reset. |
+| Antivirus flags the bundled tools | scrcpy, adb, UxPlay and pymobiledevice3 are open-source programs that get flagged by some scanners. Their sources are linked in [Credits](#-credits). |
+
+Package managers and installers do not bypass these checks, because Windows judges the programs that actually run. Proper code signing is the real fix and is on the to-do list.
 
 ---
 
@@ -86,7 +110,7 @@ iOS mirroring goes over Wi-Fi with AirPlay. It is **view-only**, because AirPlay
 
 **You need**
 - iPhone and PC on the **same Wi-Fi network**
-- For device detection and screenshots: a USB cable, plus **Apple Devices** (Microsoft Store) or **iTunes** installed on the PC for Apple's USB driver. Tap **Trust** on the iPhone the first time you connect.
+- For device detection and screenshots: a USB cable, plus **Apple Devices** (Microsoft Store) or **iTunes** on the PC for Apple's USB driver. Tap **Trust** on the iPhone the first time.
 
 **Steps**
 1. Open Mirra, select your iPhone, and click **Start Mirroring**.
@@ -94,14 +118,17 @@ iOS mirroring goes over Wi-Fi with AirPlay. It is **view-only**, because AirPlay
 3. On the iPhone open **Control Center → Screen Mirroring** and choose **Mirra Cast**.
 4. The iPhone screen appears in a window on your PC.
 
-**Troubleshooting**
+<details>
+<summary><b>Troubleshooting iOS</b></summary>
 
 | Problem | Try this |
 |---------|----------|
 | "Mirra Cast" is not in the list | Confirm both devices are on the same Wi-Fi, then toggle Wi-Fi off and on on the iPhone. Some routers isolate 2.4 GHz and 5 GHz clients from each other. |
-| Mirroring works but the iPhone is not detected | This is the USB side. Install Apple Devices or iTunes, replug the cable, unlock the phone and tap **Trust**. |
+| Mirroring works but the iPhone is not detected | That is the USB side. Install Apple Devices or iTunes, replug the cable, unlock the phone and tap **Trust**. |
 | The mirror window is black | Stop mirroring in Mirra, start it again, then reselect **Mirra Cast** on the iPhone. |
 | Nothing ever shows up | Check that Windows Firewall is not blocking Mirra, and try the iPhone's personal hotspot to rule out router settings. |
+
+</details>
 
 ---
 
@@ -121,9 +148,9 @@ The toolbar is a narrow strip of icons. Hover any icon for its name.
 | Sun / Moon | Switch dark and light theme |
 | X | Close Mirra |
 
-**Recording:** click Record, choose where to save the MP4, and recording starts. Click again to stop and the file is saved. Mirroring keeps running throughout.
+**Recording:** click Record, choose where to save the MP4, and recording starts. Click again to stop. Mirroring keeps running throughout.
 
-**Full-page screenshots** work by auto-scrolling and stitching, so they suit chats, articles and settings pages. Apps with sticky headers or animations can leave visible seams.
+**Full-page screenshots** auto-scroll and stitch, so they suit chats, articles and settings pages. Apps with sticky headers or animations can leave visible seams.
 
 ---
 
@@ -132,12 +159,13 @@ The toolbar is a narrow strip of icons. Hover any icon for its name.
 - The first launch can take a few seconds before the toolbar icons appear.
 - iOS is view-only, and has no recording or full-page screenshot yet.
 - Android needs a USB cable until wireless mirroring ships.
-- The app is not code-signed, so SmartScreen may show a warning.
+- The app is not code-signed (see [security warnings](#-windows-security-warnings)).
 
 ## 🗺 Roadmap
 
 Ideas being considered, with no dates promised:
 
+- Code signing, so Windows stops warning
 - Wireless (Wi-Fi) mirroring for Android
 - Mirroring an Android device and an iPhone at the same time
 - Touch indicators in Android recordings
@@ -159,41 +187,45 @@ npm run build           # package the portable and installer .exe
 
 Build output goes to `mirrordesk/release/combined/`. All commands run from the repo root; the root `package.json` forwards them to `mirrordesk/`.
 
-The `scrcpy`, `UxPlay` and `pymobiledevice3` binaries Mirra needs are bundled under `mirrordesk/resources/`.
-
-**Repository layout**
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```
 Mirra/
 ├── mirrordesk/            The Mirra app (Electron + React + TypeScript)
 │   ├── src/main/          Main process: windows, adb, scrcpy, UxPlay, iOS tools
-│   ├── src/renderer/      Toolbar UI
+│   ├── src/renderer/      Toolbar UI (with the animated splash in index.html)
+│   ├── scripts/           Icon build script
 │   └── resources/         Bundled scrcpy, UxPlay, pymobiledevice3 and icons
+├── assets/brand/          Logo, animated loader, social preview sources
+├── docs/                  GitHub Pages site (link preview page)
 ├── app/, server/, doc/    Vendored upstream scrcpy source (not used at runtime)
 └── .github/workflows/     Release build (portable + installer)
 ```
+
+</details>
 
 ---
 
 ## ❓ FAQ
 
-**Is Mirra free?** Yes. It is open source under Apache 2.0, with no ads or subscription.
+**Is Mirra free?** Yes. Apache 2.0, no ads, no subscription.
 
-**Does it need internet?** No. Mirroring stays on your USB cable or local network.
+**Does it need internet?** Not to mirror. Mirroring stays on your USB cable or local network.
 
 **Can I control an iPhone from the PC?** No. AirPlay is view-only.
 
-**Why does the iPhone show in the app but mirroring does not start?** Detection and screenshots use USB, while mirroring uses AirPlay over Wi-Fi. Both can work independently, so check the Wi-Fi requirements above.
+**Why does the iPhone show in the app but mirroring does not start?** Detection and screenshots use USB, while mirroring uses AirPlay over Wi-Fi. Both work independently, so check the Wi-Fi requirements above.
 
 **My Android phone is not detected.** Make sure USB debugging is on, try another cable, and plug straight into the PC rather than a hub.
 
 **Does recording capture audio?** Not yet. Recordings are video only.
 
+**Windows blocks the app. Is there a way around it?** See [Windows security warnings](#-windows-security-warnings).
+
 ---
 
-## 🛡 Credits
-
-Mirra is built on these open-source projects:
+## 🙏 Credits
 
 | Project | License | Used for |
 |---------|---------|----------|
@@ -204,15 +236,17 @@ Mirra is built on these open-source projects:
 | [React](https://react.dev) and [Tailwind CSS](https://tailwindcss.com) | MIT | Interface |
 | [Lucide](https://lucide.dev) | ISC | Icons |
 
-UxPlay and pymobiledevice3 are bundled as separate executables, and their source code is available at the links above.
+UxPlay and pymobiledevice3 are bundled as separate executables; their source code is available at the links above.
 
-## 🤝 Contributing and support
+## 🤝 Contributing
 
-Pull requests are welcome, and please open an issue first for larger changes. Found a bug or want a feature? [Open an issue](https://github.com/barigalasunil/Mirra/issues/new). If Mirra is useful to you, a ⭐ helps others find it.
+Pull requests are welcome; please open an issue first for larger changes. Found a bug? [Open an issue](https://github.com/barigalasunil/Mirra/issues/new). If Mirra is useful to you, a ⭐ helps others find it.
 
 ---
 
 <div align="center">
+
+<img src="assets/brand/mirra-mark.svg" width="36" alt="" />
 
 Made by [Sunil Barigala](https://github.com/barigalasunil) · [Apache 2.0](LICENSE)
 

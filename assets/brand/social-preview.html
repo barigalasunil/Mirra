@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mirra social preview</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1280px;height:640px;overflow:hidden;background:#0B0E14;font-family:'DM Sans','Inter','Segoe UI',sans-serif;color:#EEF2F8}
+.bg{position:absolute;inset:0;background:
+ radial-gradient(700px 480px at 82% 40%,rgba(55,138,221,.30),transparent 70%),
+ radial-gradient(500px 360px at 96% 100%,rgba(167,139,250,.22),transparent 70%),
+ radial-gradient(520px 380px at 70% 105%,rgba(61,220,132,.14),transparent 70%),
+ linear-gradient(135deg,#10141D,#0B0E14)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 70% 50%,#000 10%,transparent 75%)}
+.left{position:absolute;left:84px;top:0;bottom:0;width:700px;display:flex;flex-direction:column;justify-content:center}
+.brand{display:flex;align-items:center;gap:22px}
+.brand img{width:120px;height:120px}
+.brand h1{font-size:104px;font-weight:700;letter-spacing:-3px;line-height:1}
+h2{font-size:40px;font-weight:500;line-height:1.2;margin-top:34px;color:#D5DCE8;letter-spacing:-.5px}
+h2 b{color:#fff;font-weight:700}
+.chips{display:flex;gap:12px;margin-top:38px;flex-wrap:wrap}
+.chip{padding:10px 18px;border-radius:999px;font-size:21px;font-weight:500;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#C9D2E2}
+.chip.a{border-color:rgba(61,220,132,.5);color:#7BEBAE;background:rgba(61,220,132,.08)}
+.chip.i{border-color:rgba(167,139,250,.55);color:#C4B5FD;background:rgba(167,139,250,.09)}
+.url{position:absolute;left:84px;bottom:46px;font-size:22px;color:#7F8CA3;letter-spacing:.2px}
+.right{position:absolute;right:0;top:0;width:560px;height:640px}
+.dev{position:absolute;border-radius:46px;padding:12px;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.12) inset}
+.dev .scr{width:100%;height:100%;border-radius:36px;position:relative;overflow:hidden}
+.android{left:70px;top:96px;width:236px;height:470px;background:linear-gradient(160deg,#1E3A33,#0F1D1A);transform:rotate(-4deg)}
+.android .scr{background:linear-gradient(160deg,#3DDC84 0%,#1FA37A 45%,#1E6FB8 100%)}
+.ios{left:290px;top:60px;width:236px;height:470px;background:linear-gradient(160deg,#2B2745,#14121F);transform:rotate(4deg)}
+.ios .scr{background:linear-gradient(160deg,#C4B5FD 0%,#8B5CF6 50%,#4B6396 100%)}
+.scr:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.38),rgba(255,255,255,0) 45%)}
+.punch{position:absolute;top:14px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#0b1512;z-index:2}
+.island{position:absolute;top:12px;left:50%;width:70px;height:20px;margin-left:-35px;border-radius:12px;background:#0b0a12;z-index:2}
+.home{position:absolute;bottom:14px;left:50%;width:84px;height:6px;margin-left:-42px;border-radius:3px;background:rgba(255,255,255,.85);z-index:2}
+.rings{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:110px;height:64px}
+.badge{position:absolute;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 20px 10px 14px;border-radius:999px;font-weight:700;font-size:24px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.badge i{width:14px;height:14px;border-radius:50%;display:block}
+.b-a{left:36px;top:520px;background:#0F2A1F;color:#7BEBAE;border:2px solid #3DDC84}.b-a i{background:#3DDC84}
+.b-i{left:322px;top:30px;background:#1B1633;color:#C4B5FD;border:2px solid #A78BFA}.b-i i{background:#A78BFA;border-radius:5px}
+.bar{position:absolute;left:250px;top:200px;width:62px;padding:12px 0;border-radius:20px;background:rgba(18,22,32,.92);border:1.5px solid rgba(255,255,255,.16);display:flex;flex-direction:column;align-items:center;gap:13px;z-index:6;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.bar span{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.1);display:block;position:relative}
+.bar span:first-child{background:linear-gradient(135deg,#5DA8F0,#1E65B8)}
+.bar span:nth-child(3){background:rgba(239,68,68,.85)}
+</style></head><body>
+<div class="bg"></div><div class="grid"></div>
+<div class="left">
+  <div class="brand"><img src="mirra-mark.svg"><h1>Mirra</h1></div>
+  <h2>Mirror <b>Android</b> &amp; <b>iOS</b><br>to your Windows PC.</h2>
+  <div class="chips"><span class="chip a">Android · USB</span><span class="chip i">iOS · AirPlay</span><span class="chip">Screenshot &amp; Record</span></div>
+</div>
+<div class="url">github.com/barigalasunil/Mirra &nbsp;·&nbsp; Free &amp; open source</div>
+<div class="right">
+  <div class="dev android"><div class="scr"><div class="punch"></div><div class="home"></div>
+   <svg class="rings" viewBox="0 0 110 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-width="6" opacity=".9"/><circle cx="78" cy="32" r="22" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="12 8" opacity=".9"/></svg></div></div>
+  <div class="dev ios"><div class="scr"><div class="island"></div><div class="home"></div>
+   <svg class="rings" viewBox="0 0 110 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-width="6" opacity=".9"/><circle cx="78" cy="32" r="22" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="12 8" opacity=".9"/></svg></div></div>
+  <div class="bar"><span></span><span></span><span></span><span></span></div>
+  <div class="badge b-a"><i></i>Android</div>
+  <div class="badge b-i"><i></i>iOS</div>
+</div>
+</body></html>

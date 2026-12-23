@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef, type CSSProperties } from 'react';
-import { Play, Camera, Monitor, Sun, Moon, Zap, ZapOff, ScanLine, CircleStop, CheckCircle2, Circle, Square, X, Pin, PinOff, Info } from 'lucide-react';
+import { useEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Play, Camera, Sun, Moon, Zap, ZapOff, ScanLine, CircleStop, CheckCircle2, Circle, Square, X, Pin, PinOff, Info, Lightbulb, LightbulbOff } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -125,7 +125,7 @@ function App() {
             return;
         }
         pollStatus();
-        const interval = setInterval(pollStatus, 5000);
+        const interval = setInterval(pollStatus, 15000);
         return () => clearInterval(interval);
     }, [selectedDevice]);
 
@@ -440,140 +440,156 @@ function App() {
         }
     }, [isMirroring, isRecording, selectedDevice, theme]);
 
-    const isConnected = !!selectedDevice;
     const deviceName = selectedDevice?.name || '';
+    const live = isMirroring || isIosMirroring;
+    const shortTime = (t: number) => t >= 3600
+        ? formatElapsed(t)
+        : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    const deviceTitle = !selectedDevice
+        ? 'No device connected. Plug in an Android phone (USB debugging) or an iPhone.'
+        : selectedDevice.kind === 'ios'
+            ? `${deviceName} (iOS)`
+            : `${deviceName} · ${status?.battery ?? 0}% · ${status?.isWifi ? 'Wi-Fi' : 'USB'}`;
 
     if (isScreenshotPopup) return <ScreenshotPopup />;
 
     return (
         <div
-            className="h-screen w-full rounded-2xl overflow-hidden bg-white/95 dark:bg-[#111114]/95 backdrop-blur-sm border border-gray-200 dark:border-white/10 flex flex-col items-center py-2 gap-0.5 select-none cursor-move"
+            className="h-screen w-full rounded-2xl overflow-hidden bg-gradient-to-b from-white to-slate-100 dark:from-[#171b26] dark:to-[#0e1117] border border-gray-200 dark:border-white/10 flex flex-col items-center pt-2.5 pb-2 gap-1.5 select-none cursor-move"
             style={{ WebkitAppRegion: 'drag', boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.08)' } as CSSProperties}
         >
-            {/* App icon / logo */}
-            <div className="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center mb-1 flex-shrink-0">
-                <Monitor size={20} className="text-white" />
+            {/* Brand mark (also the drag handle) */}
+            <MirraMark live={live} />
+
+            {/* Device chip: platform colour + connection state */}
+            <div
+                title={deviceTitle}
+                className={cn(
+                    'w-[50px] h-[22px] rounded-full border flex items-center justify-center gap-1 text-[8px] font-semibold tracking-normal uppercase',
+                    !selectedDevice && 'border-gray-200 bg-gray-100 text-gray-400 dark:border-white/10 dark:bg-white/5 dark:text-white/35',
+                    selectedDevice?.kind === 'android' && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+                    selectedDevice?.kind === 'ios' && 'border-violet-500/40 bg-violet-500/10 text-violet-600 dark:text-violet-300',
+                )}
+            >
+                <span className={cn(
+                    'w-1.5 h-1.5 rounded-full',
+                    !selectedDevice && 'bg-gray-300 dark:bg-white/25',
+                    selectedDevice?.kind === 'android' && 'bg-emerald-500',
+                    selectedDevice?.kind === 'ios' && 'bg-violet-500',
+                    live && 'animate-pulse',
+                )} />
+                {!selectedDevice ? 'None' : selectedDevice.kind === 'ios' ? 'iOS' : 'Android'}
             </div>
 
-            {/* Divider */}
-            <div className="w-8 h-px bg-gray-200 dark:bg-white/10 mb-0.5" />
-
-            {/* Device status dot */}
-            <div className="relative group">
-                <div className={`w-2.5 h-2.5 rounded-full mx-auto mb-2 ${isConnected ? 'bg-green-400' : 'bg-gray-300 dark:bg-white/20'}`} />
-                <div className="absolute left-14 top-0 bg-white dark:bg-[#1f1f26] border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-gray-800 dark:text-white whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none z-50 transition-opacity">
-                    {deviceName || 'No device'}
-                    <br />
-                    {isConnected && (
-                        selectedDevice?.kind === 'ios'
-                            ? 'iOS Device'
-                            : `${status?.battery ?? 0}% · ${status?.isWifi ? 'Wi-Fi' : 'USB'}`
-                    )}
-                </div>
-            </div>
-
-            {/* START / STOP MIRROR — primary action */}
+            {/* START / STOP MIRROR: primary action */}
             <IconButton
                 onClick={toggleMirror}
-                icon={isMirroring || isIosMirroring ? Square : Play}
+                icon={live ? Square : Play}
                 tooltip={
                     selectedDevice?.kind === 'ios'
                         ? (isIosMirroring ? `Stop iOS Mirror (${formatElapsed(sessionSeconds)})` : 'Start iOS Mirror')
                         : (isMirroring ? `Stop Mirroring (${formatElapsed(sessionSeconds)})` : 'Start Mirroring')
                 }
-                active={isMirroring || isIosMirroring}
+                active={live}
                 activeColor="red"
-                disabled={isStarting || isStartingIos}
+                disabled={!selectedDevice || isStarting || isStartingIos}
+                variant="primary"
                 size="lg"
             />
 
-            {selectedDevice?.kind === 'ios' && isIosMirroring && iosConnectionStatus && (
-                <div className="text-[10px] text-gray-500 dark:text-white/50 text-center mb-1">
-                    {iosConnectionStatus === 'waiting' && 'Waiting for iPhone...'}
-                    {iosConnectionStatus === 'connected' && 'iPhone connected ✓'}
-                    {iosConnectionStatus === 'disconnected' && 'iPhone disconnected'}
-                </div>
-            )}
+            {/* Session status under the primary button */}
+            <div className="h-3 -mt-0.5 flex items-center justify-center text-[9px] font-mono tabular-nums leading-none text-gray-500 dark:text-white/50">
+                {selectedDevice?.kind === 'ios' && isIosMirroring && iosConnectionStatus === 'waiting' && <span title="Choose “Mirra Cast” in the iPhone's Screen Mirroring list">Waiting…</span>}
+                {selectedDevice?.kind === 'ios' && isIosMirroring && iosConnectionStatus === 'disconnected' && <span className="text-amber-500">Lost</span>}
+                {live && !(selectedDevice?.kind === 'ios' && (iosConnectionStatus === 'waiting' || iosConnectionStatus === 'disconnected')) && <span>{shortTime(sessionSeconds)}</span>}
+            </div>
 
-            {/* Divider */}
-            <div className="w-8 h-px bg-gray-200 dark:bg-white/10 my-1" />
+            {/* CAPTURE group */}
+            <Group label="Capture">
+                <IconButton
+                    onClick={handleScreenshot}
+                    icon={Camera}
+                    tooltip={isCapturingShot ? 'Capturing…' : 'Screenshot'}
+                    disabled={!selectedDevice || isCapturingShot || isCapturingLongShot}
+                    variant="ghost"
+                />
+                <IconButton
+                    icon={quickScreenshotMode ? Zap : ZapOff}
+                    tooltip={quickScreenshotMode
+                        ? 'Quick Screenshot: ON (direct to clipboard)'
+                        : 'Quick Screenshot: OFF (shows popup)'}
+                    onClick={toggleQuickScreenshot}
+                    active={quickScreenshotMode}
+                    activeColor="blue"
+                    variant="ghost"
+                    size="sm"
+                />
+                <IconButton
+                    icon={ScanLine}
+                    tooltip="Full Page Screenshot (Android)"
+                    onClick={handleLongScreenshot}
+                    disabled={!isMirroring || selectedDevice?.kind !== 'android'}
+                    variant="ghost"
+                    size="sm"
+                />
+                <IconButton
+                    onClick={handleRecord}
+                    icon={isRecording ? CircleStop : Circle}
+                    tooltip={isRecording ? `Stop Recording ${formatElapsed(recordElapsed)}` : 'Record'}
+                    active={isRecording}
+                    activeColor="red"
+                    pulse={isRecording}
+                    disabled={selectedDevice?.kind === 'ios' || (!isMirroring) || isTogglingRecord}
+                    variant="ghost"
+                />
+                {isRecording && (
+                    <span className="text-[9px] font-mono tabular-nums leading-none text-red-500 dark:text-red-400 -mt-0.5">{shortTime(recordElapsed)}</span>
+                )}
+            </Group>
 
-            {/* SCREENSHOT */}
-            <IconButton
-                onClick={handleScreenshot}
-                icon={Camera}
-                tooltip={isCapturingShot ? 'Capturing…' : 'Screenshot'}
-                disabled={!selectedDevice || isCapturingShot || isCapturingLongShot}
-            />
+            {/* DEVICE group */}
+            <Group label="Device">
+                <IconButton
+                    onClick={handleKeepAwake}
+                    icon={keepAwake ? Lightbulb : LightbulbOff}
+                    tooltip={keepAwake ? 'Keep screen awake: ON' : 'Keep screen awake: OFF (stops the phone from sleeping)'}
+                    active={keepAwake}
+                    activeColor="amber"
+                    disabled={!selectedDevice || selectedDevice.kind !== 'android'}
+                    variant="ghost"
+                />
+            </Group>
 
-            {/* QUICK SCREENSHOT — direct to clipboard, skips popup */}
-            <IconButton
-                icon={quickScreenshotMode ? Zap : ZapOff}
-                tooltip={quickScreenshotMode
-                    ? 'Quick Screenshot: ON (direct to clipboard)'
-                    : 'Quick Screenshot: OFF (shows popup)'}
-                onClick={toggleQuickScreenshot}
-                active={quickScreenshotMode}
-                activeColor="blue"
-                size="sm"
-            />
-
-            {/* FULL PAGE SCREENSHOT — auto-scroll + stitch (Android) */}
-            <IconButton
-                icon={ScanLine}
-                tooltip="Full Page Screenshot (Android)"
-                onClick={handleLongScreenshot}
-                disabled={!isMirroring || selectedDevice?.kind !== 'android'}
-                size="sm"
-            />
-
-            {/* RECORD — via scrcpy --record */}
-            <IconButton
-                onClick={handleRecord}
-                icon={isRecording ? CircleStop : Circle}
-                tooltip={isRecording ? `Stop Recording ${formatElapsed(recordElapsed)}` : 'Record'}
-                active={isRecording}
-                activeColor="red"
-                disabled={selectedDevice?.kind === 'ios' || (!isMirroring) || isTogglingRecord}
-            />
-
-            {/* KEEP AWAKE */}
-            <IconButton
-                onClick={handleKeepAwake}
-                icon={Sun}
-                tooltip={keepAwake ? 'Keep Awake: ON' : 'Keep Awake: OFF'}
-                active={keepAwake}
-                activeColor="amber"
-                disabled={!selectedDevice || selectedDevice.kind !== 'android'}
-            />
-
-            {/* Spacer — pushes bottom controls down */}
+            {/* Spacer: pushes bottom controls down */}
             <div className="flex-1" />
 
-            {/* PIN TO TOP */}
-            <IconButton
-                onClick={toggleAlwaysOnTop}
-                icon={alwaysOnTop ? Pin : PinOff}
-                tooltip={alwaysOnTop ? 'Unpin from top' : 'Pin to top'}
-                active={alwaysOnTop}
-                activeColor="blue"
-            />
-
-            {/* THEME TOGGLE — main process owns state, applies via theme:changed */}
-            <IconButton
-                onClick={handleThemeToggle}
-                icon={theme === 'dark' ? Sun : Moon}
-                tooltip={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                size="sm"
-            />
-
-            {/* CLOSE */}
-            <IconButton
-                onClick={() => electron.closeWindow()}
-                icon={X}
-                tooltip="Close Mirra"
-                size="sm"
-            />
+            {/* WINDOW controls */}
+            <div className="w-[50px] rounded-2xl bg-black/[0.04] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 flex flex-col items-center gap-0.5 py-1">
+                <IconButton
+                    onClick={toggleAlwaysOnTop}
+                    icon={alwaysOnTop ? Pin : PinOff}
+                    tooltip={alwaysOnTop ? 'Unpin from top' : 'Pin to top'}
+                    active={alwaysOnTop}
+                    activeColor="blue"
+                    variant="ghost"
+                    size="sm"
+                />
+                <IconButton
+                    onClick={handleThemeToggle}
+                    icon={theme === 'dark' ? Sun : Moon}
+                    tooltip={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    variant="ghost"
+                    size="sm"
+                />
+                <IconButton
+                    onClick={() => electron.closeWindow()}
+                    icon={X}
+                    tooltip="Close Mirra"
+                    variant="ghost"
+                    danger
+                    size="sm"
+                />
+            </div>
 
             {/* MODALS & TOASTS */}
             {driversMissing && (
@@ -738,40 +754,83 @@ interface IconButtonProps {
     activeColor?: 'red' | 'amber' | 'blue' | 'green';
     disabled?: boolean;
     size?: 'sm' | 'md' | 'lg';
+    /** primary: gradient hero button. ghost: sits inside a Group. solid: standalone. */
+    variant?: 'primary' | 'ghost' | 'solid';
+    pulse?: boolean;
+    danger?: boolean;
 }
 
 const colorMap: Record<NonNullable<IconButtonProps['activeColor']>, string> = {
-    red: 'bg-red-500/15 text-red-400 border-red-500/30',
-    amber: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    blue: 'bg-blue-500/20 text-blue-400 border-blue-500/35',
-    green: 'bg-green-500/15 text-green-400 border-green-500/30',
+    red: 'bg-red-500/15 text-red-500 dark:text-red-400 border-red-500/40',
+    amber: 'bg-amber-500/15 text-amber-500 dark:text-amber-400 border-amber-500/40',
+    blue: 'bg-blue-500/15 text-blue-500 dark:text-blue-400 border-blue-500/40',
+    green: 'bg-green-500/15 text-green-500 dark:text-green-400 border-green-500/40',
 };
 
 const sizeMap: Record<NonNullable<IconButtonProps['size']>, { btn: string; icon: number }> = {
-    sm: { btn: 'w-9 h-9', icon: 14 },
-    md: { btn: 'w-10 h-10', icon: 18 },
+    sm: { btn: 'w-8 h-8', icon: 15 },
+    md: { btn: 'w-9 h-9', icon: 18 },
     lg: { btn: 'w-11 h-11', icon: 20 },
 };
 
-const IconButton = ({ icon: Icon, tooltip, onClick, active, activeColor = 'blue', disabled, size = 'md' }: IconButtonProps) => (
-    <div>
+const IconButton = ({ icon: Icon, tooltip, onClick, active, activeColor = 'blue', disabled, size = 'md', variant = 'solid', pulse, danger }: IconButtonProps) => {
+    let look: string;
+    if (variant === 'primary') {
+        look = active
+            ? 'border-transparent bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_6px_16px_rgba(239,68,68,0.45)]'
+            : 'border-transparent bg-gradient-to-br from-[#5AA9F2] to-[#1E65B8] text-white shadow-[0_6px_16px_rgba(55,138,221,0.45)] hover:brightness-110';
+    } else if (active) {
+        look = colorMap[activeColor];
+    } else if (variant === 'ghost') {
+        look = danger
+            ? 'border-transparent text-gray-500 hover:bg-red-500/15 hover:text-red-500 dark:text-white/50 dark:hover:text-red-400'
+            : 'border-transparent text-gray-500 hover:bg-black/5 hover:text-gray-900 dark:text-white/55 dark:hover:bg-white/10 dark:hover:text-white';
+    } else {
+        look = 'border-gray-200 bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:border-white/10 dark:bg-white/5 dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white/80';
+    }
+    return (
         <button
             onClick={onClick}
             disabled={disabled}
             title={tooltip}
+            aria-label={tooltip}
             style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-            className={`
-                ${sizeMap[size].btn} rounded-xl border flex items-center justify-center transition-all duration-150
-                ${active
-                    ? colorMap[activeColor]
-                    : 'border-gray-200 bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-800 dark:border-white/10 dark:bg-white/5 dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white/80'
-                }
-                ${disabled ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}
-            `}
+            className={cn(
+                sizeMap[size].btn,
+                'rounded-xl border flex items-center justify-center transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70',
+                look,
+                pulse && 'animate-pulse',
+                disabled ? 'opacity-30 cursor-not-allowed active:scale-100' : 'cursor-pointer',
+            )}
         >
             <Icon size={sizeMap[size].icon} />
         </button>
+    );
+};
+
+/** A small labelled card that visually groups related toolbar buttons. */
+const Group = ({ label, children }: { label: string; children: ReactNode }) => (
+    <div className="w-[50px] rounded-2xl bg-black/[0.04] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 flex flex-col items-center gap-0.5 pt-1 pb-1.5">
+        <span className="text-[8px] leading-none font-semibold tracking-[0.12em] uppercase text-gray-400 dark:text-white/30 mb-0.5">{label}</span>
+        {children}
     </div>
+);
+
+/** Brand mark: replaces the old generic monitor icon. Pulses while mirroring. */
+const MirraMark = ({ live }: { live: boolean }) => (
+    <svg viewBox="0 0 256 256" width="34" height="34" aria-hidden="true" className="flex-shrink-0">
+        <defs>
+            <linearGradient id="mk-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6FB4F5" /><stop offset=".55" stopColor="#378ADD" /><stop offset="1" stopColor="#1E5FB5" /></linearGradient>
+            <linearGradient id="mk-ghost" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#A78BFA" /><stop offset="1" stopColor="#3DDC84" /></linearGradient>
+        </defs>
+        <g className={live ? 'animate-pulse' : undefined}>
+            <rect x="140" y="34" width="86" height="188" rx="24" fill="none" stroke="url(#mk-ghost)" strokeWidth="9" strokeDasharray="3 14" strokeLinecap="round" />
+        </g>
+        <line x1="128" y1="22" x2="128" y2="234" stroke="#8AA4C8" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 14" opacity=".6" />
+        <rect x="30" y="34" width="86" height="188" rx="24" fill="url(#mk-body)" />
+        <rect x="38" y="44" width="70" height="168" rx="17" fill="#fff" opacity=".18" />
+        <path d="M67 108 L67 148 L97 128 Z" fill="#fff" stroke="#fff" strokeWidth="9" strokeLinejoin="round" />
+    </svg>
 );
 
 export default App;
