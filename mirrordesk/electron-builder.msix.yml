@@ -32,11 +32,11 @@ win:
   signAndEditExecutable: false
 
 appx:
-  identityName: REPLACE_IDENTITY_NAME
-  publisher: REPLACE_PUBLISHER_CN
-  publisherDisplayName: REPLACE_PUBLISHER_DISPLAY_NAME
+  identityName: SunilBarigala.MirraMirror
+  publisher: CN=38F13BE5-72B9-4CC0-AAB4-F0006C27AC3C
+  publisherDisplayName: SunilBarigala
   applicationId: Mirra
-  displayName: Mirra
+  displayName: Mirra Mirror
   backgroundColor: "#0E1117"
   languages: [en-US]
   artifactName: "Mirra-${version}-store.${ext}"
