@@ -29,8 +29,8 @@ import {
     positionAndroidMirrorWindow,
     repositionIosMirrorWindow,
 } from './scrcpyWindow';
+import { assertSafeAdbArgs, isValidAdbDeviceId } from './validate';
 
-app.commandLine.appendSwitch('disable-gpu-sandbox');
 app.commandLine.appendSwitch('disable-software-rasterizer');
 
 const store: any = new Store();
@@ -410,6 +410,7 @@ app.on('before-quit', () => {
 
 function runAdbCommand(args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
+        try { assertSafeAdbArgs(args); } catch (e) { reject(e instanceof Error ? e.message : String(e)); return; }
         const adbPath = getAdbPath();
         const proc = spawn(adbPath, args);
         let out = '';
@@ -827,15 +828,6 @@ ipcMain.handle('ios:open-store', async () => {
     await shell.openExternal('ms-windows-store://pdp/?productid=9NP83LWLPZ9K');
 });
 
-ipcMain.handle('utils:save-file-dialog', async (_, defaultPath: string, filters: any[]) => {
-    if (!mainWindow) return null;
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-        defaultPath,
-        filters
-    });
-    return canceled ? null : filePath;
-});
-
 async function closeScrcpyAndWait(timeoutMs = 6000, suppress = true): Promise<void> {
     const proc = scrcpyProcess;
     if (!proc || proc.killed) return;
@@ -914,53 +906,11 @@ ipcMain.handle('adb:record-stop', async (_e, deviceId: string) => {
     return { success: true, filePath: savedPath ?? undefined };
 });
 
-ipcMain.handle('utils:read-image', (_, imgPath: string) => {
-    try {
-        const data = fs.readFileSync(imgPath);
-        const ext = path.extname(imgPath).toLowerCase();
-        const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'image/png';
-        return `data:${mime};base64,${data.toString('base64')}`;
-    } catch (e) {
-        return null;
-    }
-});
-
-ipcMain.handle('utils:get-path', (_, name: 'pictures' | 'videos') => {
-    return app.getPath(name);
-});
-
-ipcMain.handle('utils:copy-image-clipboard', (_, imgPath: string) => {
-    const fs = require('fs');
-    if (fs.existsSync(imgPath)) {
-        const { nativeImage } = require('electron');
-        const img = nativeImage.createFromPath(imgPath);
-        clipboard.writeImage(img);
-        return true;
-    }
-    return false;
-});
-
-ipcMain.handle('utils:open-folder', (_, folderPath: string) => {
-    shell.showItemInFolder(folderPath); // Note: showItemInFolder opens and selects
-});
-
-ipcMain.handle('utils:open-file', async (_, filePath: string) => {
-    const err = await shell.openPath(filePath);
-    return err ? { success: false, message: err } : { success: true };
-});
-
-ipcMain.handle('utils:copy-file', (_, src: string, dest: string) => {
-    const fs = require('fs');
-    try {
-        fs.copyFileSync(src, dest);
-        return true;
-    } catch {
-        return false;
-    }
-});
-
-ipcMain.handle('store:get', (_, key: string, def?: any) => store.get(key, def));
-ipcMain.handle('store:set', (_, key: string, val: any) => store.set(key, val));
+// The renderer may only read these settings. Writes go through the dedicated
+// handlers (theme toggle, always-on-top, quick screenshot) in this file.
+const READABLE_STORE_KEYS = new Set(['theme', 'alwaysOnTop', 'quickScreenshotMode']);
+ipcMain.handle('store:get', (_, key: string, def?: any) =>
+    READABLE_STORE_KEYS.has(key) ? store.get(key, def) : def);
 
 // Quick screenshot mode setting (skip popup, copy straight to clipboard)
 ipcMain.handle('settings:get-quick-screenshot', () => store.get('quickScreenshotMode', false));
@@ -973,6 +923,10 @@ ipcMain.handle('settings:set-quick-screenshot', (_e, val: boolean) => {
 async function launchScrcpy(deviceId: string, extraArgs: string[] = []): Promise<boolean> {
     if (scrcpyProcess && !scrcpyProcess.killed) {
         console.log('[scrcpy] already running, ignoring start request');
+        return false;
+    }
+    if (!isValidAdbDeviceId(deviceId)) {
+        console.error('[scrcpy] refusing to start: invalid device id');
         return false;
     }
     const scrcpyPath = getScrcpyPath();

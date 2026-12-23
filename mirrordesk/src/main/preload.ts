@@ -62,17 +62,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.on('screenshot:data-push', (_e, data) => callback(data));
     },
 
-    readImageAsDataUrl: (imgPath: string) => ipcRenderer.invoke('utils:read-image', imgPath),
-
-    utilsSaveFileDialog: (defaultPath: string, filters: any[]) => ipcRenderer.invoke('utils:save-file-dialog', defaultPath, filters),
-    utilsGetPath: (name: string) => ipcRenderer.invoke('utils:get-path', name),
-    utilsCopyImageClipboard: (imgPath: string) => ipcRenderer.invoke('utils:copy-image-clipboard', imgPath),
-    utilsOpenFolder: (folderPath: string) => ipcRenderer.invoke('utils:open-folder', folderPath),
-    utilsOpenFile: (filePath: string) => ipcRenderer.invoke('utils:open-file', filePath),
-    utilsCopyFile: (src: string, dest: string) => ipcRenderer.invoke('utils:copy-file', src, dest),
-    
     storeGet: (key: string, def?: any) => ipcRenderer.invoke('store:get', key, def),
-    storeSet: (key: string, val: any) => ipcRenderer.invoke('store:set', key, val),
 
     getQuickScreenshotMode: () => ipcRenderer.invoke('settings:get-quick-screenshot'),
     setQuickScreenshotMode: (val: boolean) => ipcRenderer.invoke('settings:set-quick-screenshot', val),

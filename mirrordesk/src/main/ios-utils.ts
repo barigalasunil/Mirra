@@ -4,6 +4,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import type { IosDevice } from '../shared/types';
 import { probeUsbmux } from './usbmuxProbe';
+import { isValidIosUdid } from './validate';
 
 // Two ways to reach pymobiledevice3:
 //
@@ -270,6 +271,7 @@ export async function takeIosScreenshot(
     udid: string,
     outputPath: string
 ): Promise<void> {
+    if (!isValidIosUdid(udid)) throw new Error('Invalid device id');
     try {
         await runPmd3(['developer', 'dvt', 'screenshot',
             '--udid', udid, outputPath]);
