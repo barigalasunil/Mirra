@@ -10,11 +10,13 @@
       /* Splash: painted by the HTML itself, so it shows before any JS runs.
          React replaces the contents of #root on first render, which removes it. */
       #mirra-splash { height: 100%; display: flex; align-items: center; justify-content: center; }
-      #mirra-splash svg { width: 44px; height: 44px; }
-      .l{transform-box:fill-box;transform-origin:center;animation:a 2.6s ease-in-out infinite}
-      .r{stroke-dasharray:100;animation:d 2.6s ease-in-out infinite}
-      @keyframes a{0%{opacity:0;transform:scale(.92)}20%,100%{opacity:1;transform:none}}
-      @keyframes d{0%,15%{stroke-dashoffset:100}55%,100%{stroke-dashoffset:0}}
+      #mirra-splash svg { width: 56px; height: 56px; }
+      .r{stroke-dasharray:100;animation:d 2.8s ease-in-out infinite}
+      .s{animation:s 2.8s ease-in-out infinite}
+      .l{transform-box:fill-box;transform-origin:center;animation:p 2.8s ease-in-out infinite}
+      @keyframes d{0%,10%{stroke-dashoffset:100}50%,100%{stroke-dashoffset:0}}
+      @keyframes s{0%,40%{opacity:0}60%,100%{opacity:1}}
+      @keyframes p{0%,35%{opacity:0;transform:translateY(14px)}65%,100%{opacity:1;transform:none}}
       @media (prefers-reduced-motion:reduce){*{animation:none!important}.r{stroke-dashoffset:0}}
     </style>
   </head>
@@ -22,8 +24,9 @@
     <div id="root">
       <div id="mirra-splash" role="status" aria-label="Loading Mirra">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
-          <path class="l" d="M128 30H108a30 30 0 0 0-30 30v136a30 30 0 0 0 30 30h20z" fill="#378ADD"/>
-          <path class="r" pathLength="100" d="M128 35H148a25 25 0 0 1 25 25v136a25 25 0 0 1-25 25H128" fill="none" stroke="#7C8FA6" stroke-width="10"/>
+          <defs><mask id="msp" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect width="256" height="256" fill="#fff"/><rect x="134" y="82" width="86" height="150" rx="24" fill="#000"/></mask></defs>
+          <g mask="url(#msp)"><rect class="r" pathLength="100" x="22" y="40" width="212" height="136" rx="20" fill="none" stroke="#7C8FA6" stroke-width="13"/><path class="s" d="M96 208H160" stroke="#7C8FA6" stroke-width="13" stroke-linecap="round"/></g>
+          <rect class="l" x="142" y="90" width="70" height="134" rx="18" fill="#378ADD"/>
         </svg>
       </div>
     </div>

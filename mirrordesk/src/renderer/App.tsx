@@ -816,17 +816,20 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
     </div>
 );
 
-/** Brand mark: a phone split into a solid half and its outlined reflection. The outline pulses while mirroring. */
+/** Brand mark: a phone in front of a monitor. The phone pulses while mirroring. */
 const MirraMark = ({ live }: { live: boolean }) => (
-    <svg viewBox="0 0 256 256" width="36" height="36" aria-hidden="true" className="flex-shrink-0">
-        <path d="M128 30H108a30 30 0 0 0-30 30v136a30 30 0 0 0 30 30h20z" fill="#378ADD" />
-        <path
-            d="M128 35H148a25 25 0 0 1 25 25v136a25 25 0 0 1-25 25H128"
-            fill="none"
-            stroke="#7C8FA6"
-            strokeWidth="10"
-            className={live ? 'animate-pulse' : undefined}
-        />
+    <svg viewBox="0 0 256 256" width="40" height="40" aria-hidden="true" className="flex-shrink-0">
+        <defs>
+            <mask id="mirra-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+                <rect width="256" height="256" fill="#fff" />
+                <rect x="134" y="82" width="86" height="150" rx="24" fill="#000" />
+            </mask>
+        </defs>
+        <g mask="url(#mirra-cut)">
+            <rect x="22" y="40" width="212" height="136" rx="20" fill="none" stroke="#7C8FA6" strokeWidth="13" />
+            <path d="M96 208H160" stroke="#7C8FA6" strokeWidth="13" strokeLinecap="round" />
+        </g>
+        <rect x="142" y="90" width="70" height="134" rx="18" fill="#378ADD" className={live ? 'animate-pulse' : undefined} />
     </svg>
 );
 
