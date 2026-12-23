@@ -816,20 +816,17 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
     </div>
 );
 
-/** Brand mark: replaces the old generic monitor icon. Pulses while mirroring. */
+/** Brand mark: a phone split into a solid half and its outlined reflection. The outline pulses while mirroring. */
 const MirraMark = ({ live }: { live: boolean }) => (
-    <svg viewBox="0 0 256 256" width="34" height="34" aria-hidden="true" className="flex-shrink-0">
-        <defs>
-            <linearGradient id="mk-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6FB4F5" /><stop offset=".55" stopColor="#378ADD" /><stop offset="1" stopColor="#1E5FB5" /></linearGradient>
-            <linearGradient id="mk-ghost" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#A78BFA" /><stop offset="1" stopColor="#3DDC84" /></linearGradient>
-        </defs>
-        <g className={live ? 'animate-pulse' : undefined}>
-            <rect x="140" y="34" width="86" height="188" rx="24" fill="none" stroke="url(#mk-ghost)" strokeWidth="9" strokeDasharray="3 14" strokeLinecap="round" />
-        </g>
-        <line x1="128" y1="22" x2="128" y2="234" stroke="#8AA4C8" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 14" opacity=".6" />
-        <rect x="30" y="34" width="86" height="188" rx="24" fill="url(#mk-body)" />
-        <rect x="38" y="44" width="70" height="168" rx="17" fill="#fff" opacity=".18" />
-        <path d="M67 108 L67 148 L97 128 Z" fill="#fff" stroke="#fff" strokeWidth="9" strokeLinejoin="round" />
+    <svg viewBox="0 0 256 256" width="36" height="36" aria-hidden="true" className="flex-shrink-0">
+        <path d="M128 30H108a30 30 0 0 0-30 30v136a30 30 0 0 0 30 30h20z" fill="#378ADD" />
+        <path
+            d="M128 35H148a25 25 0 0 1 25 25v136a25 25 0 0 1-25 25H128"
+            fill="none"
+            stroke="#7C8FA6"
+            strokeWidth="10"
+            className={live ? 'animate-pulse' : undefined}
+        />
     </svg>
 );
 
